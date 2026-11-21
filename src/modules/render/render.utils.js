@@ -85,16 +85,60 @@ export const getVideoEncoderArgs = () => {
 };
 
 /**
+ * Detects any baked-in letterbox black bars in a video (e.g. 2.39:1 movie aspect ratio encoded in 16:9).
+ * Runs ultra-fast 0.5s check (takes ~50ms).
+ * @param {string} videoPath
+ * @returns {Promise<{ hasBlackBars: boolean, activeHeight: number, topOffset: number }>}
+ */
+export const detectBakedBlackBars = async (videoPath) => {
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    return { hasBlackBars: false, activeHeight: 0, topOffset: 0 };
+  }
+  try {
+    const { stderr } = await execa('ffmpeg', [
+      '-ss', '00:00:15',
+      '-i', videoPath,
+      '-t', '0.5',
+      '-vf', 'cropdetect=24:16:0',
+      '-f', 'null',
+      '-',
+    ]);
+    const matches = [...stderr.matchAll(/crop=([0-9]+):([0-9]+):([0-9]+):([0-9]+)/g)];
+    if (matches.length > 0) {
+      const last = matches[matches.length - 1];
+      const activeHeight = parseInt(last[2], 10);
+      const topOffset = parseInt(last[4], 10);
+      if (topOffset >= 8 && activeHeight > 100) {
+        return { hasBlackBars: true, activeHeight, topOffset };
+      }
+    }
+  } catch (_) {
+    // If detection fails, proceed without letterbox cropping
+  }
+  return { hasBlackBars: false, activeHeight: 0, topOffset: 0 };
+};
+
+/**
  * Builds high-performance FFmpeg filter graph for 9:16 vertical solid black letterbox (CarryMinati / Shorts style)
  * with optional viral hook overlay.
- * For landscape videos, scales width to 1404 and crops sides to 1080 to increase height by ~30%, filling the screen
- * nicely like viral reels while keeping solid black canvas on top and bottom.
+ * For landscape videos, strips any baked-in black bars and scales to 960px height (cropped sides to 1080),
+ * perfectly filling half the vertical reel screen with clean solid black canvas for title and captions.
  * @param {object} params
  * @param {boolean} [params.hasHookOverlay=false]
+ * @param {object} [params.cropInfo] - Baked-in black bar crop info
  * @returns {string}
  */
-export const buildVerticalFilterGraph = ({ hasHookOverlay = false }) => {
-  const videoBase = `[0:v]scale='if(gt(iw,ih),1404,1080)':-2,crop=1080:ih:(iw-1080)/2:0,setsar=1,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black`;
+export const buildVerticalFilterGraph = ({ hasHookOverlay = false, cropInfo = null }) => {
+  const cropFilter = (cropInfo && cropInfo.hasBlackBars)
+    ? `crop=iw:${cropInfo.activeHeight}:0:${cropInfo.topOffset},`
+    : '';
+
+  const videoBase = [
+    `[0:v]${cropFilter}scale='if(gt(iw,ih),-2,1080)': 'if(gt(iw,ih),960,-2)'`,
+    `crop=1080:960:(in_w-1080)/2:0`,
+    `setsar=1`,
+    `pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black`,
+  ].join(',');
 
   if (hasHookOverlay) {
     return [

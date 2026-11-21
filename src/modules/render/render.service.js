@@ -12,6 +12,7 @@ import {
   buildVerticalFilterGraph,
   buildFfmpegRenderArgs,
   cleanupFiles,
+  detectBakedBlackBars,
 } from './render.utils.js';
 
 export class RenderService {
@@ -63,9 +64,12 @@ export class RenderService {
       videoTop: options.videoTop,
     });
 
+    // Detect baked-in black bars on the source video if not already provided
+    const cropInfo = options.cropInfo || await detectBakedBlackBars(sourceVideoPath);
+
     // Prepare filter graph and platform-specific video encoder
     const hasHookOverlay = Boolean(hookPngPath && fs.existsSync(hookPngPath));
-    const filterGraph = buildVerticalFilterGraph({ hasHookOverlay });
+    const filterGraph = buildVerticalFilterGraph({ hasHookOverlay, cropInfo });
     const encoderArgs = getVideoEncoderArgs();
 
     const ffmpegArgs = buildFfmpegRenderArgs({

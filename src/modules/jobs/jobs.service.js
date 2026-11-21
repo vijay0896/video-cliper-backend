@@ -5,6 +5,7 @@ import { jobRepository } from './jobs.repository.js';
 import { MediaService } from '../media/media.service.js';
 import { ClipsService } from '../clips/clips.service.js';
 import { RenderService } from '../render/render.service.js';
+import { detectBakedBlackBars } from '../render/render.utils.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../core/utils/appError.js';
@@ -101,8 +102,12 @@ export class JobsService {
       jobRepository.addLog(jobId, 'Local video segment sliced successfully.');
     }
 
-    // 2. Probe Video Metadata (Ground truth of the local video actually downloaded or sliced)
+    // 2. Probe Video Metadata & Detect Letterbox Bars
     const probe = await MediaService.probeVideo(localVideoPath);
+    const cropInfo = await detectBakedBlackBars(localVideoPath);
+    if (cropInfo.hasBlackBars) {
+      jobRepository.addLog(jobId, `Auto-detected and stripped ${cropInfo.topOffset}px letterbox bars for immersive reel format`);
+    }
     duration = (probe && probe.duration > 0) ? probe.duration : duration;
     jobRepository.update(jobId, {
       title: videoTitle,
@@ -138,7 +143,7 @@ export class JobsService {
         moment.start,
         moment.end,
         jobDir,
-        { hook: moment.hook, title: moment.title, videoTop }
+        { hook: moment.hook, title: moment.title, videoTop, cropInfo }
       );
 
       // Normalize speech captions relative to clip start
