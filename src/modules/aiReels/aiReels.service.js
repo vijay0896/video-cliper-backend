@@ -29,6 +29,10 @@ import {
   concatSceneClips,
   parseStructuredShotScript,
 } from './aiReels.utils.js';
+import {
+  normalizeSketchPlan,
+  renderSketchSceneClip,
+} from './aiReels.sketch.js';
 
 /**
  * In-memory job store for AI Script-to-Reels generation tasks.
@@ -93,6 +97,7 @@ export class AiReelsService {
       visualPrompt: String(scene.visualPrompt || '').trim(),
       motion: ['zoom_in', 'zoom_out', 'pan_up', 'pan_down'].includes(scene.motion) ? scene.motion : 'zoom_in',
       targetSeconds: Math.min(15, Math.max(3, Math.round(Number(scene.targetSeconds) || durationSeconds / rawScenes.length))),
+      sketchPlan: normalizeSketchPlan(scene, idx),
     })).filter((s) => s.narration && s.visualPrompt);
 
     if (scenes.length === 0) {
@@ -172,8 +177,8 @@ export class AiReelsService {
       title: providedTitle,
       hookText: providedHook,
       durationSeconds = 45,
-      mode = AI_REELS_MODES.STORYBOARD,
-      visualStyle = 'cinematic',
+      mode = AI_REELS_MODES.SKETCH,
+      visualStyle = 'whiteboard',
       voiceName = 'Puck',
       voiceStyle = 'energetic',
       captions = true,
@@ -222,8 +227,8 @@ export class AiReelsService {
 
     this.updateJob(jobId, { progress: AI_REELS_PROGRESS.VOICEOVER_DONE });
 
-    // 3. Generate Visuals per scene (Image or Omni Video depending on mode)
-    const hookPngPath = showHookTitle && hookText
+    // 3. Generate Visuals per scene (Sketch Animated, Image Motion, or Omni Video depending on mode)
+    const hookPngPath = mode !== AI_REELS_MODES.SKETCH && showHookTitle && hookText
       ? await createHookTitlePng({ hookText, workDir: jobDir })
       : null;
     if (hookPngPath) tempFilesToClean.push(hookPngPath);
@@ -249,59 +254,75 @@ export class AiReelsService {
       const sceneClipPath = path.join(jobDir, `scene_clip_${idx + 1}.mp4`);
       tempFilesToClean.push(sceneClipPath);
 
-      let renderedViaOmni = false;
-      if (useOmniVideo) {
-        this.addLog(jobId, `Generating 9:16 AI video for scene ${idx + 1}/${scenes.length} (Gemini Omni 1.2 Flash · v1beta)...`);
-        const rawVideoPath = path.join(jobDir, `raw_omni_${idx + 1}.mp4`);
-        try {
-          await generateSceneVideo(aiBeta, {
+      if (mode === AI_REELS_MODES.SKETCH) {
+        this.addLog(jobId, `Drawing animated sketch diagram for scene ${idx + 1}/${scenes.length}...`);
+        await renderSketchSceneClip({
+          scene,
+          sceneIndex: idx,
+          totalScenes: scenes.length,
+          audioPath: voiceData.audioPath,
+          durationSec: sceneDuration,
+          visualStyle,
+          captionOverlays,
+          hookPngPath: null,
+          workDir: jobDir,
+          outputPath: sceneClipPath,
+        });
+      } else {
+        let renderedViaOmni = false;
+        if (useOmniVideo) {
+          this.addLog(jobId, `Generating 9:16 AI video for scene ${idx + 1}/${scenes.length} (Gemini Omni 1.2 Flash · v1beta)...`);
+          const rawVideoPath = path.join(jobDir, `raw_omni_${idx + 1}.mp4`);
+          try {
+            await generateSceneVideo(aiBeta, {
+              prompt: scene.visualPrompt,
+              visualStyle,
+              durationSec: Math.min(15, Math.max(3, Math.ceil(sceneDuration))),
+              outputPath: rawVideoPath,
+            });
+            tempFilesToClean.push(rawVideoPath);
+
+            await renderVideoSceneClip({
+              videoPath: rawVideoPath,
+              audioPath: voiceData.audioPath,
+              durationSec: sceneDuration,
+              captionOverlays,
+              hookPngPath: idx === 0 ? hookPngPath : null,
+              outputPath: sceneClipPath,
+            });
+            renderedViaOmni = true;
+          } catch (omniErr) {
+            if (mode === AI_REELS_MODES.HYBRID) {
+              this.addLog(
+                jobId,
+                `⚠️ Omni video unavailable on this key (${omniErr.message.slice(0, 90)}) — falling back to Nano Banana 2.1 motion for scene ${idx + 1}`
+              );
+            } else {
+              throw omniErr;
+            }
+          }
+        }
+
+        if (!renderedViaOmni) {
+          this.addLog(jobId, `Generating 9:16 artwork for scene ${idx + 1}/${scenes.length} (Nano Banana 2.1)...`);
+          const rawImagePath = path.join(jobDir, `raw_img_${idx + 1}.png`);
+          await generateSceneImage(aiBeta, {
             prompt: scene.visualPrompt,
             visualStyle,
-            durationSec: Math.min(15, Math.max(3, Math.ceil(sceneDuration))),
-            outputPath: rawVideoPath,
+            outputPath: rawImagePath,
           });
-          tempFilesToClean.push(rawVideoPath);
+          tempFilesToClean.push(rawImagePath);
 
-          await renderVideoSceneClip({
-            videoPath: rawVideoPath,
+          await renderImageSceneClip({
+            imagePath: rawImagePath,
             audioPath: voiceData.audioPath,
             durationSec: sceneDuration,
+            motion: scene.motion,
             captionOverlays,
             hookPngPath: idx === 0 ? hookPngPath : null,
             outputPath: sceneClipPath,
           });
-          renderedViaOmni = true;
-        } catch (omniErr) {
-          if (mode === AI_REELS_MODES.HYBRID) {
-            this.addLog(
-              jobId,
-              `⚠️ Omni video unavailable on this key (${omniErr.message.slice(0, 90)}) — falling back to Nano Banana 2.1 motion for scene ${idx + 1}`
-            );
-          } else {
-            throw omniErr;
-          }
         }
-      }
-
-      if (!renderedViaOmni) {
-        this.addLog(jobId, `Generating 9:16 artwork for scene ${idx + 1}/${scenes.length} (Nano Banana 2.1)...`);
-        const rawImagePath = path.join(jobDir, `raw_img_${idx + 1}.png`);
-        await generateSceneImage(aiBeta, {
-          prompt: scene.visualPrompt,
-          visualStyle,
-          outputPath: rawImagePath,
-        });
-        tempFilesToClean.push(rawImagePath);
-
-        await renderImageSceneClip({
-          imagePath: rawImagePath,
-          audioPath: voiceData.audioPath,
-          durationSec: sceneDuration,
-          motion: scene.motion,
-          captionOverlays,
-          hookPngPath: idx === 0 ? hookPngPath : null,
-          outputPath: sceneClipPath,
-        });
       }
 
       completedVisuals++;

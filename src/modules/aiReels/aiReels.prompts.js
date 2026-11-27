@@ -56,6 +56,16 @@ INSTRUCTIONS (HANDLE BOTH INPUT TYPES):
 - CASE B — Plain voiceover script (paragraph of spoken text):
   * Split smoothly into ~${targetScenes} sequential scenes (~${avgSec}s each, total ~${durationSeconds}s) preserving the exact spoken words in "narration".
   * Write detailed 9:16 visual descriptions in English for "visualPrompt" keeping characters & mood cohesive.
+- ALSO ALWAYS generate a "sketchPlan" object for every scene so whiteboard/sketch animated explainer videos work seamlessly:
+  * "layout": "flow" | "compare" | "checklist"
+  * "headerLabel": bold 2-4 word UPPERCASE step title (e.g., "PACKETS & NUMBERING")
+  * "connectorLabel": short uppercase verb between nodes (e.g., "SPLITS INTO", "SENDS ACK", "VERIFIES")
+  * "takeaway": crisp 4-7 word highlight takeaway under the diagram
+  * "nodes": 2 or 3 sequential visual concept boxes, each with:
+    - "icon": strictly one of ["laptop","server","envelope","packet","person","shield","lock","bank","cloud","globe","rocket","lightbulb","warning","check","chart","phone","handshake","database","brain","clock"]
+    - "label": concise bold label (max 22 chars)
+    - "sublabel": short explanation snippet (max 32 chars)
+    - "color": "blue" | "orange" | "teal" | "yellow" | "red"
 
 STRICT OUTPUT RULES:
 1. "motion" must be one of: "zoom_in", "zoom_out", "pan_up", "pan_down".
@@ -72,7 +82,18 @@ STRICT OUTPUT RULES:
       "narration": "Only the spoken dialogue/voiceover for scene 1",
       "visualPrompt": "Vertical 9:16 cinematic shot of ...",
       "motion": "zoom_in",
-      "targetSeconds": ${avgSec}
+      "targetSeconds": ${avgSec},
+      "sketchPlan": {
+        "layout": "flow",
+        "headerLabel": "PACKETS & NUMBERING",
+        "connectorLabel": "SPLITS INTO",
+        "takeaway": "Zero data loss — Sahi order!",
+        "nodes": [
+          { "icon": "laptop", "label": "Your Request", "sublabel": "Photo ya download start", "color": "blue" },
+          { "icon": "packet", "label": "Numbered Packets", "sublabel": "#1, #2, #3 sent safely", "color": "orange" },
+          { "icon": "shield", "label": "TCP Guarantee", "sublabel": "Destination par order", "color": "teal" }
+        ]
+      }
     }
   ]
 }`;

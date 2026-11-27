@@ -291,6 +291,12 @@ export const splitCaptionChunks = (narration = '', durationSec = 6) => {
     chunks.push(words.slice(i, i + wordsPerChunk).join(' '));
   }
 
+  // Merge a lone trailing single word into previous chunk so captions never flash awkward 1-word fragments
+  if (chunks.length >= 2 && chunks[chunks.length - 1].split(/\s+/).length === 1) {
+    const orphan = chunks.pop();
+    chunks[chunks.length - 1] = `${chunks[chunks.length - 1]} ${orphan}`;
+  }
+
   const chunkDuration = durationSec / chunks.length;
   return chunks.map((text, idx) => ({
     text,

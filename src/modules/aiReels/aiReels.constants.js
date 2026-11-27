@@ -14,12 +14,15 @@ export const AI_REELS_MODELS = {
 };
 
 export const AI_REELS_MODES = {
+  SKETCH: 'sketch',
   STORYBOARD: 'storyboard',
   HYBRID: 'hybrid',
   VIDEO: 'video',
 };
 
 export const VISUAL_STYLES = {
+  whiteboard: 'Clean warm sketchbook paper whiteboard, hand-drawn charcoal ink outlines, marker highlights',
+  blueprint: 'Dark tech blueprint chalkboard, glowing cyan and amber chalk lines, grid background',
   cinematic: 'Cinematic photorealistic 35mm film, dramatic volumetric lighting, shallow depth of field, rich color grading',
   realistic: 'Ultra-realistic candid photography, natural daylight, sharp textures, authentic real-world setting',
   anime: 'High-budget Japanese anime aesthetic, vibrant cel-shading, expressive lighting, Makoto Shinkai atmosphere',
