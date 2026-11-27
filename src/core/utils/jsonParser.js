@@ -25,14 +25,27 @@ export const parseLlmJson = (rawText, fallback = null) => {
       .replace(/```/g, '')
       .trim();
 
-    // 2. Extract balanced JSON Array or Object if wrapped by commentary
-    const arrayMatch = cleaned.match(/\[\s*\{[\s\S]*\}\s*\]/);
-    const objectMatch = cleaned.match(/\{[\s\S]*\}/);
+    // 2. Direct parse if already clean JSON
+    try {
+      const direct = JSON.parse(cleaned);
+      if (direct !== null && direct !== undefined) {
+        return direct;
+      }
+    } catch {
+      // Fall through to bracket extraction when commentary surrounds JSON
+    }
 
-    if (arrayMatch) {
-      cleaned = arrayMatch[0];
-    } else if (objectMatch) {
-      cleaned = objectMatch[0];
+    // 3. Extract outermost JSON structure based on whichever delimiter appears first
+    const firstObjIdx = cleaned.indexOf('{');
+    const firstArrIdx = cleaned.indexOf('[');
+    const objIsOuter = firstObjIdx !== -1 && (firstArrIdx === -1 || firstObjIdx < firstArrIdx);
+
+    if (objIsOuter) {
+      const objectMatch = cleaned.match(/\{[\s\S]*\}/);
+      if (objectMatch) cleaned = objectMatch[0];
+    } else {
+      const arrayMatch = cleaned.match(/\[\s*\{[\s\S]*\}\s*\]/) || cleaned.match(/\[[\s\S]*\]/);
+      if (arrayMatch) cleaned = arrayMatch[0];
     }
 
     const parsed = JSON.parse(cleaned);
