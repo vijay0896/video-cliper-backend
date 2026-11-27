@@ -10,6 +10,7 @@ export const AI_REELS_MODELS = {
   TTS_PRIMARY: 'gemini-3.8-flash-tts',
   TTS_FALLBACK: 'gemini-3.8-flash-lite-tts',
   VIDEO_OMNI: 'gemini-omni-1.2-flash',
+  VIDEO_OMNI_FALLBACK: 'gemini-omni-1.1-flash',
 };
 
 export const AI_REELS_MODES = {

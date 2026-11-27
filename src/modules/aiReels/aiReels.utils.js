@@ -26,7 +26,11 @@ export const createAiReelsClients = (customApiKey) => {
   }
   return {
     ai: new GoogleGenAI({ apiKey }),
-    aiBeta: new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } }),
+    aiBeta: new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { apiVersion: 'v1beta' },
+    }),
   };
 };
 
@@ -76,6 +80,7 @@ export const generateSceneVoiceover = async (aiBeta, { text, voiceName = 'Puck',
   for (const model of candidates) {
     try {
       const interaction = await aiBeta.interactions.create({
+        api_version: 'v1beta',
         model,
         input: [
           {
@@ -118,9 +123,9 @@ export const generateSceneVoiceover = async (aiBeta, { text, voiceName = 'Puck',
 };
 
 /**
- * Generates a vertical 9:16 scene image using Gemini Nano Banana 2.1 (with Flash Lite fallback).
+ * Generates a vertical 9:16 scene image using Gemini Nano Banana 2.1 (with Flash Lite fallback) on v1beta.
  */
-export const generateSceneImage = async (ai, { prompt, visualStyle = 'cinematic', outputPath }) => {
+export const generateSceneImage = async (aiBeta, { prompt, visualStyle = 'cinematic', outputPath }) => {
   const styleDesc = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.cinematic;
   const fullPrompt = `${prompt}. Visual style: ${styleDesc}. Vertical 9:16 composition, no text, no watermarks, no captions.`;
   const candidates = [AI_REELS_MODELS.IMAGE_PRIMARY, AI_REELS_MODELS.IMAGE_FALLBACK];
@@ -128,7 +133,8 @@ export const generateSceneImage = async (ai, { prompt, visualStyle = 'cinematic'
 
   for (const model of candidates) {
     try {
-      const interaction = await ai.interactions.create({
+      const interaction = await aiBeta.interactions.create({
+        api_version: 'v1beta',
         model,
         input: fullPrompt,
         response_format: {
@@ -159,63 +165,72 @@ export const generateSceneImage = async (ai, { prompt, visualStyle = 'cinematic'
 };
 
 /**
- * Generates a vertical 9:16 AI video clip (3s-15s) using Gemini Omni 1.2 Flash.
- * Supports both URI delivery polling and inline base64 fallback.
+ * Generates a vertical 9:16 AI video clip (3s-15s) using Gemini Omni 1.2 Flash on v1beta.
+ * Supports model fallback, URI delivery polling, and inline base64 fallback.
  */
-export const generateSceneVideo = async (ai, { prompt, visualStyle = 'cinematic', durationSec = 10, outputPath }) => {
+export const generateSceneVideo = async (aiBeta, { prompt, visualStyle = 'cinematic', durationSec = 10, outputPath }) => {
   const styleDesc = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.cinematic;
   const clampedSec = Math.min(15, Math.max(3, Math.round(durationSec)));
   const fullPrompt = `${prompt}. Visual style: ${styleDesc}. Smooth cinematic camera motion, vertical 9:16 framing, no on-screen text or subtitles.`;
+  const candidates = [AI_REELS_MODELS.VIDEO_OMNI, AI_REELS_MODELS.VIDEO_OMNI_FALLBACK];
+  let lastErr = null;
 
-  try {
-    const interaction = await ai.interactions.create({
-      model: AI_REELS_MODELS.VIDEO_OMNI,
-      input: fullPrompt,
-      response_format: {
-        type: 'video',
-        aspect_ratio: '9:16',
-        duration: `${clampedSec}s`,
-        delivery: 'uri',
-      },
-    });
+  for (const model of candidates) {
+    try {
+      const interaction = await aiBeta.interactions.create({
+        api_version: 'v1beta',
+        model,
+        input: fullPrompt,
+        response_format: {
+          type: 'video',
+          aspect_ratio: '9:16',
+          duration: `${clampedSec}s`,
+          delivery: 'uri',
+        },
+      });
 
-    const video = extractInteractionMedia(interaction, 'video');
-    if (video?.data) {
-      fs.writeFileSync(outputPath, Buffer.from(video.data, 'base64'));
-      return { videoPath: outputPath, model: AI_REELS_MODELS.VIDEO_OMNI };
-    }
-
-    if (video?.uri) {
-      const match = video.uri.match(/files\/([a-zA-Z0-9_-]+)/);
-      const fileName = match ? `files/${match[1]}` : video.uri;
-      const maxWaitMs = 5 * 60 * 1000;
-      const startedAt = Date.now();
-
-      while (Date.now() - startedAt < maxWaitMs) {
-        const fileInfo = await ai.files.get({ name: fileName });
-        if (fileInfo.state === 'ACTIVE') {
-          await ai.files.download({ file: fileName, downloadPath: outputPath });
-          return { videoPath: outputPath, model: AI_REELS_MODELS.VIDEO_OMNI };
-        }
-        if (fileInfo.state === 'FAILED') {
-          throw new Error('Gemini Omni video processing entered FAILED state');
-        }
-        await new Promise((r) => setTimeout(r, 4000));
+      const video = extractInteractionMedia(interaction, 'video');
+      if (video?.data) {
+        fs.writeFileSync(outputPath, Buffer.from(video.data, 'base64'));
+        return { videoPath: outputPath, model };
       }
-      throw new Error('Timed out waiting for Gemini Omni video download');
-    }
 
-    throw new Error('Gemini Omni returned neither video URI nor base64 payload');
-  } catch (err) {
-    const paidHint = /paid|tier|billing|403|PERMISSION_DENIED/i.test(err.message)
-      ? ' (Note: gemini-omni-1.2-flash requires a Paid Tier Gemini API key; try Storyboard Motion mode for standard keys.)'
-      : '';
-    throw new AppError(
-      `AI video generation failed: ${err.message}${paidHint}`,
-      502,
-      'AI_REELS_VIDEO_ERROR'
-    );
+      if (video?.uri) {
+        const match = video.uri.match(/files\/([a-zA-Z0-9_-]+)/);
+        const fileName = match ? `files/${match[1]}` : video.uri;
+        const maxWaitMs = 5 * 60 * 1000;
+        const startedAt = Date.now();
+
+        while (Date.now() - startedAt < maxWaitMs) {
+          const fileInfo = await aiBeta.files.get({ name: fileName });
+          if (fileInfo.state === 'ACTIVE') {
+            await aiBeta.files.download({ file: fileName, downloadPath: outputPath });
+            return { videoPath: outputPath, model };
+          }
+          if (fileInfo.state === 'FAILED') {
+            throw new Error('Gemini Omni video processing entered FAILED state');
+          }
+          await new Promise((r) => setTimeout(r, 4000));
+        }
+        throw new Error('Timed out waiting for Gemini Omni video download');
+      }
+
+      throw new Error(`${model} returned neither video URI nor base64 payload`);
+    } catch (err) {
+      lastErr = err;
+      logger.warn(`[AiReelsUtils:Video] ${model} failed: ${err.message}`);
+    }
   }
+
+  const msg = lastErr?.message || 'Unknown Omni error';
+  const paidHint = /paid|tier|billing|403|404|not found|PERMISSION_DENIED/i.test(msg)
+    ? ' (Note: gemini-omni-1.2-flash requires a Paid Tier Gemini API key; Storyboard Motion mode works without Omni video access.)'
+    : '';
+  throw new AppError(
+    `AI video generation failed: ${msg}${paidHint}`,
+    502,
+    'AI_REELS_VIDEO_ERROR'
+  );
 };
 
 /**

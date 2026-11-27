@@ -249,29 +249,44 @@ export class AiReelsService {
       const sceneClipPath = path.join(jobDir, `scene_clip_${idx + 1}.mp4`);
       tempFilesToClean.push(sceneClipPath);
 
+      let renderedViaOmni = false;
       if (useOmniVideo) {
-        this.addLog(jobId, `Generating 9:16 AI video for scene ${idx + 1}/${scenes.length} (Gemini Omni 1.2 Flash)...`);
+        this.addLog(jobId, `Generating 9:16 AI video for scene ${idx + 1}/${scenes.length} (Gemini Omni 1.2 Flash · v1beta)...`);
         const rawVideoPath = path.join(jobDir, `raw_omni_${idx + 1}.mp4`);
-        await generateSceneVideo(ai, {
-          prompt: scene.visualPrompt,
-          visualStyle,
-          durationSec: Math.min(15, Math.max(3, Math.ceil(sceneDuration))),
-          outputPath: rawVideoPath,
-        });
-        tempFilesToClean.push(rawVideoPath);
+        try {
+          await generateSceneVideo(aiBeta, {
+            prompt: scene.visualPrompt,
+            visualStyle,
+            durationSec: Math.min(15, Math.max(3, Math.ceil(sceneDuration))),
+            outputPath: rawVideoPath,
+          });
+          tempFilesToClean.push(rawVideoPath);
 
-        await renderVideoSceneClip({
-          videoPath: rawVideoPath,
-          audioPath: voiceData.audioPath,
-          durationSec: sceneDuration,
-          captionOverlays,
-          hookPngPath: idx === 0 ? hookPngPath : null,
-          outputPath: sceneClipPath,
-        });
-      } else {
+          await renderVideoSceneClip({
+            videoPath: rawVideoPath,
+            audioPath: voiceData.audioPath,
+            durationSec: sceneDuration,
+            captionOverlays,
+            hookPngPath: idx === 0 ? hookPngPath : null,
+            outputPath: sceneClipPath,
+          });
+          renderedViaOmni = true;
+        } catch (omniErr) {
+          if (mode === AI_REELS_MODES.HYBRID) {
+            this.addLog(
+              jobId,
+              `⚠️ Omni video unavailable on this key (${omniErr.message.slice(0, 90)}) — falling back to Nano Banana 2.1 motion for scene ${idx + 1}`
+            );
+          } else {
+            throw omniErr;
+          }
+        }
+      }
+
+      if (!renderedViaOmni) {
         this.addLog(jobId, `Generating 9:16 artwork for scene ${idx + 1}/${scenes.length} (Nano Banana 2.1)...`);
         const rawImagePath = path.join(jobDir, `raw_img_${idx + 1}.png`);
-        await generateSceneImage(ai, {
+        await generateSceneImage(aiBeta, {
           prompt: scene.visualPrompt,
           visualStyle,
           outputPath: rawImagePath,
