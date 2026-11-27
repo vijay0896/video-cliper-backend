@@ -69,8 +69,36 @@ export const extractInteractionMedia = (interaction, mediaType) => {
 };
 
 /**
- * Generates expressive WAV voiceover for a scene using Gemini 3.8 TTS.
- * Probes exact audio duration via ffprobe so visuals align frame-accurately.
+ * Picks best built-in macOS voice matching text script and Gemini preset persona.
+ */
+const resolveMacFallbackVoice = (text = '', voiceName = 'Puck') => {
+  if (/[\u0900-\u097F]/.test(text)) {
+    return 'Lekha'; // Devanagari Hindi
+  }
+  const femalePresets = new Set(['Kore', 'Aoede', 'Zephyr', 'Sulafat']);
+  return femalePresets.has(voiceName) ? 'Samantha' : 'Rishi';
+};
+
+/**
+ * Free unlimited local macOS speech synthesizer fallback when Gemini TTS daily Free Tier limit (10/day) is exhausted.
+ */
+export const generateLocalMacVoiceover = async ({ text, voiceName = 'Puck', outputPath }) => {
+  if (process.platform !== 'darwin') {
+    throw new Error('Local macOS TTS fallback is only supported on macOS');
+  }
+  const macVoice = resolveMacFallbackVoice(text, voiceName);
+  const aiffPath = `${outputPath}.aiff`;
+  await execa('say', ['-v', macVoice, '-r', '185', '-o', aiffPath, text]);
+  await execa('ffmpeg', ['-y', '-i', aiffPath, '-ar', '24000', '-ac', '1', outputPath]);
+  cleanupFiles([aiffPath]);
+  const probe = await MediaService.probeVideo(outputPath);
+  const durationSec = Math.max(2.5, Number(probe?.duration) || Math.max(3, text.split(/\s+/).length / 2.5));
+  return { audioPath: outputPath, durationSec, model: `macos-${macVoice.toLowerCase()}` };
+};
+
+/**
+ * Generates expressive WAV voiceover for a single scene using Gemini 3.8 TTS (v1beta),
+ * with automatic local macOS fallback if daily Free Tier TTS quota is exhausted.
  */
 export const generateSceneVoiceover = async (aiBeta, { text, voiceName = 'Puck', voiceStyle = 'energetic', outputPath }) => {
   const styleDirective = VOICE_STYLE_DIRECTIVES[voiceStyle] || VOICE_STYLE_DIRECTIVES.energetic;
@@ -115,11 +143,184 @@ export const generateSceneVoiceover = async (aiBeta, { text, voiceName = 'Puck',
     }
   }
 
+  if (process.platform === 'darwin') {
+    logger.warn(`[AiReelsUtils:TTS] Falling back to macOS speech synthesis: ${lastErr?.message}`);
+    return generateLocalMacVoiceover({ text, voiceName, outputPath });
+  }
+
   throw new AppError(
     `Voiceover generation failed: ${lastErr?.message || 'Unknown TTS error'}`,
     502,
     'AI_REELS_TTS_ERROR'
   );
+};
+
+/**
+ * Splits a single batched Gemini TTS WAV into N scene WAV files using pause detection (or word-ratio timing).
+ */
+const splitMasterAudioIntoScenes = async ({ masterPath, totalDur, scenes, workDir }) => {
+  const n = scenes.length;
+  if (n === 1) {
+    const out = path.join(workDir, 'tts_1.wav');
+    fs.copyFileSync(masterPath, out);
+    return [{ audioPath: out, durationSec: Math.max(2.5, totalDur) }];
+  }
+
+  let cutPoints = [];
+  try {
+    const { stderr } = await execa('ffmpeg', [
+      '-i', masterPath,
+      '-af', 'silencedetect=noise=-32dB:d=0.45',
+      '-f', 'null',
+      '-',
+    ]);
+    const silences = [];
+    const lines = stderr.split('\n');
+    let curStart = null;
+    for (const line of lines) {
+      const sMatch = line.match(/silence_start:\s*([0-9.]+)/);
+      const eMatch = line.match(/silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)/);
+      if (sMatch) curStart = parseFloat(sMatch[1]);
+      if (eMatch && curStart !== null) {
+        const end = parseFloat(eMatch[1]);
+        const dur = parseFloat(eMatch[2]);
+        const mid = (curStart + end) / 2;
+        if (mid > 0.8 && mid < totalDur - 0.8) {
+          silences.push({ mid, dur });
+        }
+        curStart = null;
+      }
+    }
+    if (silences.length >= n - 1) {
+      // Pick the (n - 1) longest pause midpoints and sort chronologically
+      cutPoints = silences
+        .sort((a, b) => b.dur - a.dur)
+        .slice(0, n - 1)
+        .map((s) => s.mid)
+        .sort((a, b) => a - b);
+    }
+  } catch (_) {
+    // Fallback to word-ratio split below
+  }
+
+  if (cutPoints.length !== n - 1) {
+    const wordCounts = scenes.map((s) => Math.max(1, (s.narration || '').split(/\s+/).filter(Boolean).length));
+    const totalWords = wordCounts.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    cutPoints = [];
+    for (let i = 0; i < n - 1; i++) {
+      acc += (wordCounts[i] / totalWords) * totalDur;
+      cutPoints.push(acc);
+    }
+  }
+
+  const bounds = [0, ...cutPoints, totalDur];
+  const outputs = [];
+  for (let i = 0; i < n; i++) {
+    const start = bounds[i];
+    const end = bounds[i + 1];
+    const dur = Math.max(2.0, end - start);
+    const out = path.join(workDir, `tts_${i + 1}.wav`);
+    await execa('ffmpeg', [
+      '-y',
+      '-ss', start.toFixed(3),
+      '-t', dur.toFixed(3),
+      '-i', masterPath,
+      '-ar', '24000',
+      '-ac', '1',
+      out,
+    ]);
+    outputs.push({ audioPath: out, durationSec: dur });
+  }
+  return outputs;
+};
+
+/**
+ * Generates voiceover for ALL scenes in ONE SINGLE Gemini 3.8 TTS request (saving 5-6x daily quota),
+ * falling back cleanly to unlimited local macOS speech synthesis on 429 rate-limit exhaustion.
+ */
+export const generateAllScenesVoiceover = async (
+  aiBeta,
+  { scenes, voiceName = 'Puck', voiceStyle = 'energetic', workDir, onLog }
+) => {
+  const masterPath = path.join(workDir, 'tts_master.wav');
+  const combinedScript = scenes.map((s) => s.narration.trim()).join(' <long pause> ');
+
+  try {
+    const styleDirective = VOICE_STYLE_DIRECTIVES[voiceStyle] || VOICE_STYLE_DIRECTIVES.energetic;
+    const candidates = [AI_REELS_MODELS.TTS_PRIMARY, AI_REELS_MODELS.TTS_FALLBACK];
+    let audioData = null;
+    let usedModel = null;
+    let lastErr = null;
+
+    for (const model of candidates) {
+      try {
+        const interaction = await aiBeta.interactions.create({
+          api_version: 'v1beta',
+          model,
+          input: [
+            {
+              type: 'user_input',
+              content: [
+                {
+                  type: 'text',
+                  text: combinedScript,
+                  annotations: [{ type: 'speech_metadata', style: styleDirective }],
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [{ voice: voiceName || 'Puck' }],
+          },
+        });
+        const audio = extractInteractionMedia(interaction, 'audio');
+        if (!audio?.data) throw new Error(`Model ${model} returned no audio payload`);
+        audioData = audio.data;
+        usedModel = model;
+        break;
+      } catch (err) {
+        lastErr = err;
+        logger.warn(`[AiReelsUtils:TTSBatch] ${model} failed: ${err.message}`);
+      }
+    }
+
+    if (!audioData) throw lastErr || new Error('Gemini TTS batch failed');
+
+    fs.writeFileSync(masterPath, Buffer.from(audioData, 'base64'));
+    const probe = await MediaService.probeVideo(masterPath);
+    const totalDur = Math.max(3, Number(probe?.duration) || scenes.length * 5);
+    const split = await splitMasterAudioIntoScenes({ masterPath, totalDur, scenes, workDir });
+    cleanupFiles([masterPath]);
+    if (onLog) onLog(`Voiceover synthesized in 1 batch call (${usedModel}, ${totalDur.toFixed(1)}s total)`);
+    return split.map((item) => ({ ...item, model: usedModel }));
+  } catch (batchErr) {
+    cleanupFiles([masterPath]);
+    if (process.platform === 'darwin') {
+      if (onLog) {
+        onLog(`⚠️ Gemini TTS Free Tier limit reached (${batchErr?.message?.slice(0, 80) || '429'}) — using local Indian voice fallback so your reel renders now!`);
+      }
+      const results = [];
+      for (let i = 0; i < scenes.length; i++) {
+        const out = path.join(workDir, `tts_${i + 1}.wav`);
+        const res = await generateLocalMacVoiceover({
+          text: scenes[i].narration,
+          voiceName,
+          outputPath: out,
+        });
+        if (onLog) onLog(`Voiceover scene ${i + 1}/${scenes.length}: ${res.durationSec.toFixed(1)}s (${res.model})`);
+        results.push(res);
+      }
+      return results;
+    }
+
+    throw new AppError(
+      `Voiceover generation failed: ${batchErr?.message || 'Unknown TTS error'}`,
+      502,
+      'AI_REELS_TTS_ERROR'
+    );
+  }
 };
 
 /**

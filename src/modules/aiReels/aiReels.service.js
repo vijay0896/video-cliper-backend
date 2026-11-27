@@ -19,7 +19,7 @@ import {
 } from './aiReels.prompts.js';
 import {
   createAiReelsClients,
-  generateSceneVoiceover,
+  generateAllScenesVoiceover,
   generateSceneImage,
   generateSceneVideo,
   createSceneCaptionOverlays,
@@ -210,20 +210,16 @@ export class AiReelsService {
     });
     this.addLog(jobId, `Storyboard ready: ${scenes.length} scene(s) (${mode} mode)`);
 
-    // 2. Generate Voiceover per scene in parallel + measure exact audio durations
+    // 2. Generate Voiceover across ALL scenes in 1 single Gemini TTS batch call (or local macOS fallback on 429)
     this.addLog(jobId, `Synthesizing AI voiceover (${voiceName} · ${voiceStyle})...`);
-    const sceneVoiceovers = await runConcurrentPool(scenes, AI_REELS_CONCURRENCY, async (scene, idx) => {
-      const audioPath = path.join(jobDir, `tts_${idx + 1}.wav`);
-      const res = await generateSceneVoiceover(aiBeta, {
-        text: scene.narration,
-        voiceName,
-        voiceStyle,
-        outputPath: audioPath,
-      });
-      tempFilesToClean.push(audioPath);
-      this.addLog(jobId, `Voiceover scene ${idx + 1}/${scenes.length}: ${res.durationSec.toFixed(1)}s`);
-      return res;
+    const sceneVoiceovers = await generateAllScenesVoiceover(aiBeta, {
+      scenes,
+      voiceName,
+      voiceStyle,
+      workDir: jobDir,
+      onLog: (msg) => this.addLog(jobId, msg),
     });
+    sceneVoiceovers.forEach((v) => tempFilesToClean.push(v.audioPath));
 
     this.updateJob(jobId, { progress: AI_REELS_PROGRESS.VOICEOVER_DONE });
 
