@@ -3,19 +3,30 @@ import { extractGeminiKey } from '../jobs/jobs.utils.js';
 import { AiReelsService } from './aiReels.service.js';
 import { VOICE_PRESETS, VISUAL_STYLES } from './aiReels.constants.js';
 
+/**
+ * @file aiReels.controller.js
+ * @description HTTP controller for Free-Tier AI Tech Explainer Reels endpoints.
+ */
 export class AiReelsController {
   /**
-   * Returns available voices & visual styles metadata
+   * Returns available free Edge TTS voices and Remotion visual themes with preview colors.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
   static async getPresets(req, res) {
     return ApiResponse.success(res, 'AI Reels presets retrieved', {
       voices: VOICE_PRESETS,
-      styles: Object.keys(VISUAL_STYLES),
+      styles: Object.entries(VISUAL_STYLES).map(([id, theme]) => ({
+        id,
+        ...theme,
+      })),
     });
   }
 
   /**
-   * Generate a duration-calibrated Reels script from a topic
+   * Generate a duration-calibrated Tech Explainer script from a topic.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
   static async generateScript(req, res) {
     const customApiKey = extractGeminiKey(req);
@@ -24,7 +35,9 @@ export class AiReelsController {
   }
 
   /**
-   * Convert script into an editable scene-by-scene storyboard
+   * Convert script into an editable scene-by-scene storyboard with Remotion motion plans.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
   static async createStoryboard(req, res) {
     const customApiKey = extractGeminiKey(req);
@@ -33,7 +46,9 @@ export class AiReelsController {
   }
 
   /**
-   * Submit async AI Reel rendering job
+   * Submit async AI Reel rendering job.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
   static async generateReel(req, res) {
     const customApiKey = extractGeminiKey(req);
@@ -45,7 +60,9 @@ export class AiReelsController {
   }
 
   /**
-   * Poll AI Reel generation status and result
+   * Poll AI Reel generation status and result.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
    */
   static async getReelStatus(req, res) {
     const { id } = req.params;

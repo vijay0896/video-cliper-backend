@@ -6,10 +6,8 @@ import { logger } from '../../config/logger.js';
 import { AppError } from '../../core/utils/appError.js';
 import { parseLlmJson } from '../../core/utils/jsonParser.js';
 import { executeWithModelFallback } from '../clips/clips.utils.js';
-import { runConcurrentPool } from '../jobs/jobs.utils.js';
 import { cleanupFiles } from '../render/render.utils.js';
 import {
-  AI_REELS_CONCURRENCY,
   AI_REELS_MODES,
   AI_REELS_PROGRESS,
 } from './aiReels.constants.js';
@@ -19,31 +17,30 @@ import {
 } from './aiReels.prompts.js';
 import {
   createAiReelsClients,
-  generateAllScenesVoiceover,
-  generateSceneImage,
-  generateSceneVideo,
-  createSceneCaptionOverlays,
-  createHookTitlePng,
-  renderImageSceneClip,
-  renderVideoSceneClip,
-  concatSceneClips,
-  parseStructuredShotScript,
+  normalizeStoryboardScenes,
 } from './aiReels.utils.js';
-import {
-  normalizeSketchPlan,
-  renderSketchSceneClip,
-} from './aiReels.sketch.js';
+import { generateAllScenesVoiceover } from './aiReels.tts.js';
+import { renderExplainerReel } from './remotion.renderer.js';
 
 /**
- * In-memory job store for AI Script-to-Reels generation tasks.
+ * @file aiReels.service.js
+ * @description Free-Tier MVP workflow service for generating 1080x1920 30fps Tech Explainer Reels
+ * using Gemini Text, Edge Neural TTS, and Remotion.
  */
+
 const aiReelsJobs = new Map();
 
 export class AiReelsService {
   /**
-   * Step 1 Helper: Writes a duration-calibrated Reels script from a short topic using Gemini.
+   * Step 1 Helper: Writes a duration-calibrated Tech Explainer script from a topic using Gemini Text.
+   * @param {object} params
+   * @param {string} [customApiKey]
+   * @returns {Promise<{ script: string, durationSeconds: number, language: string, tone: string }>}
    */
-  static async generateScript({ topic, durationSeconds = 45, language = 'hinglish', tone = 'energetic' }, customApiKey) {
+  static async generateScript(
+    { topic, durationSeconds = 45, language = 'hinglish', tone = 'energetic' },
+    customApiKey
+  ) {
     const { ai } = createAiReelsClients(customApiKey);
     const prompt = buildScriptWriterPrompt({ topic, durationSeconds, language, tone });
 
@@ -62,9 +59,15 @@ export class AiReelsService {
   }
 
   /**
-   * Step 2 Helper: Breaks a script into an editable scene-by-scene storyboard using Gemini.
+   * Step 2 Helper: Breaks a script into an editable scene-by-scene storyboard with Remotion motionPlans.
+   * @param {object} params
+   * @param {string} [customApiKey]
+   * @returns {Promise<{ title: string, hookText: string, scenes: Array<object> }>}
    */
-  static async createStoryboard({ script, durationSeconds = 45, visualStyle = 'cinematic' }, customApiKey) {
+  static async createStoryboard(
+    { script, durationSeconds = 45, visualStyle = 'dark_tech' },
+    customApiKey
+  ) {
     const { ai } = createAiReelsClients(customApiKey);
     const prompt = buildStoryboardPrompt({ script, durationSeconds, visualStyle });
 
@@ -75,44 +78,35 @@ export class AiReelsService {
     );
 
     const parsed = parseLlmJson(raw, null);
-    let rawScenes = Array.isArray(parsed) ? parsed : parsed?.scenes;
-    let parsedTitle = !Array.isArray(parsed) ? parsed?.title : '';
-    let parsedHook = !Array.isArray(parsed) ? parsed?.hookText : '';
+    const rawScenes = Array.isArray(parsed) ? parsed : parsed?.scenes;
+    const parsedTitle = !Array.isArray(parsed) ? parsed?.title : '';
+    const parsedHook = !Array.isArray(parsed) ? parsed?.hookText : '';
 
     if (!Array.isArray(rawScenes) || rawScenes.length === 0) {
-      const shotFallback = parseStructuredShotScript(script, durationSeconds);
-      if (shotFallback) {
-        logger.warn('[AiReelsService] Using deterministic structured Shot/Scene fallback parser');
-        rawScenes = shotFallback.scenes;
-        parsedTitle = parsedTitle || shotFallback.title;
-        parsedHook = parsedHook || shotFallback.hookText;
-      } else {
-        throw new AppError('Gemini could not structure the script into storyboard scenes. Please refine your script.', 502, 'STORYBOARD_PARSE_ERROR');
-      }
+      throw new AppError(
+        'Gemini could not structure the script into storyboard scenes. Please refine your script.',
+        502,
+        'STORYBOARD_PARSE_ERROR'
+      );
     }
 
-    const scenes = rawScenes.map((scene, idx) => ({
-      index: idx + 1,
-      narration: String(scene.narration || '').trim(),
-      visualPrompt: String(scene.visualPrompt || '').trim(),
-      motion: ['zoom_in', 'zoom_out', 'pan_up', 'pan_down'].includes(scene.motion) ? scene.motion : 'zoom_in',
-      targetSeconds: Math.min(15, Math.max(3, Math.round(Number(scene.targetSeconds) || durationSeconds / rawScenes.length))),
-      sketchPlan: normalizeSketchPlan(scene, idx),
-    })).filter((s) => s.narration && s.visualPrompt);
-
+    const scenes = normalizeStoryboardScenes(rawScenes, durationSeconds);
     if (scenes.length === 0) {
       throw new AppError('Generated storyboard contained no valid scenes', 502, 'STORYBOARD_EMPTY');
     }
 
     return {
-      title: String(parsedTitle || 'AI Generated Reel').trim(),
+      title: String(parsedTitle || 'Tech Explainer Reel').trim(),
       hookText: String(parsedHook || parsedTitle || '').trim(),
       scenes,
     };
   }
 
   /**
-   * Submits an asynchronous AI Reel generation job and returns immediately for polling.
+   * Submits an asynchronous AI Tech Explainer Reel job and returns immediately for polling.
+   * @param {object} payload
+   * @param {string} [customApiKey]
+   * @returns {Promise<object>} Created job object
    */
   static async submitReelJob(payload, customApiKey) {
     const jobId = uuidv4();
@@ -123,8 +117,9 @@ export class AiReelsService {
       id: jobId,
       status: 'pending',
       progress: AI_REELS_PROGRESS.INITIAL,
-      title: payload.title || 'AI Generated Reel',
-      mode: payload.mode || AI_REELS_MODES.STORYBOARD,
+      title: payload.title || 'Tech Explainer Reel',
+      mode: payload.mode || AI_REELS_MODES.TECH_EXPLAINER,
+      visualStyle: payload.visualStyle || 'dark_tech',
       logs: ['AI Reel job queued for generation'],
       scenes: payload.scenes || [],
       result: null,
@@ -144,6 +139,11 @@ export class AiReelsService {
     return job;
   }
 
+  /**
+   * Retrieves an existing AI Reel job by ID.
+   * @param {string} jobId
+   * @returns {object}
+   */
   static getJobById(jobId) {
     const job = aiReelsJobs.get(jobId);
     if (!job) {
@@ -152,6 +152,12 @@ export class AiReelsService {
     return job;
   }
 
+  /**
+   * Updates fields on a stored job record.
+   * @param {string} jobId
+   * @param {object} partial
+   * @returns {object|null}
+   */
   static updateJob(jobId, partial) {
     const existing = aiReelsJobs.get(jobId);
     if (!existing) return null;
@@ -160,6 +166,11 @@ export class AiReelsService {
     return updated;
   }
 
+  /**
+   * Appends a timestamped status message to a job's execution log.
+   * @param {string} jobId
+   * @param {string} message
+   */
   static addLog(jobId, message) {
     const existing = aiReelsJobs.get(jobId);
     if (!existing) return;
@@ -168,7 +179,15 @@ export class AiReelsService {
   }
 
   /**
-   * Executes full Script -> Storyboard -> TTS -> Visuals -> FFmpeg Reel assembly pipeline.
+   * Executes lean Free-Tier pipeline:
+   * 1. Plan Storyboard JSON via Gemini Text (15%)
+   * 2. Synthesize Edge Neural TTS MP3s + wordTimings (40%)
+   * 3. Render 1080x1920 30fps MP4 via Remotion (40% -> 98%)
+   * 4. Clean temp TTS files and mark completed (100%)
+   * @param {string} jobId
+   * @param {object} payload
+   * @param {string} jobDir
+   * @param {string} [customApiKey]
    */
   static async executeReelPipeline(jobId, payload, jobDir, customApiKey) {
     const {
@@ -177,190 +196,105 @@ export class AiReelsService {
       title: providedTitle,
       hookText: providedHook,
       durationSeconds = 45,
-      mode = AI_REELS_MODES.SKETCH,
-      visualStyle = 'whiteboard',
-      voiceName = 'Puck',
+      mode = AI_REELS_MODES.TECH_EXPLAINER,
+      visualStyle = 'dark_tech',
+      voiceName = 'hi-IN-MadhurNeural',
       voiceStyle = 'energetic',
       captions = true,
-      showHookTitle = true,
+      showProgressBar = true,
     } = payload;
 
-    const { ai, aiBeta } = createAiReelsClients(customApiKey);
     const tempFilesToClean = [];
 
-    this.updateJob(jobId, { status: 'processing', progress: 5 });
+    try {
+      this.updateJob(jobId, { status: 'processing', progress: 5 });
 
-    // 1. Plan Storyboard (if user didn't pass pre-edited scenes)
-    let scenes = providedScenes;
-    let reelTitle = providedTitle || 'AI Generated Reel';
-    let hookText = providedHook || '';
+      // 1. Plan Storyboard JSON via Gemini Text (if user did not supply pre-edited scenes)
+      let scenes = [];
+      let reelTitle = providedTitle || 'Tech Explainer Reel';
+      let hookText = providedHook || '';
 
-    if (!Array.isArray(scenes) || scenes.length === 0) {
-      this.addLog(jobId, 'Planning scenes & visual prompts with Gemini 4...');
-      const planned = await this.createStoryboard({ script, durationSeconds, visualStyle }, customApiKey);
-      scenes = planned.scenes;
-      reelTitle = providedTitle || planned.title;
-      hookText = providedHook || planned.hookText;
-    }
-
-    this.updateJob(jobId, {
-      title: reelTitle,
-      scenes,
-      progress: AI_REELS_PROGRESS.STORYBOARD_DONE,
-    });
-    this.addLog(jobId, `Storyboard ready: ${scenes.length} scene(s) (${mode} mode)`);
-
-    // 2. Generate Voiceover across ALL scenes in 1 single Gemini TTS batch call (or local macOS fallback on 429)
-    this.addLog(jobId, `Synthesizing AI voiceover (${voiceName} · ${voiceStyle})...`);
-    const sceneVoiceovers = await generateAllScenesVoiceover(aiBeta, {
-      scenes,
-      voiceName,
-      voiceStyle,
-      workDir: jobDir,
-      onLog: (msg) => this.addLog(jobId, msg),
-    });
-    sceneVoiceovers.forEach((v) => tempFilesToClean.push(v.audioPath));
-
-    this.updateJob(jobId, { progress: AI_REELS_PROGRESS.VOICEOVER_DONE });
-
-    // 3. Generate Visuals per scene (Sketch Animated, Image Motion, or Omni Video depending on mode)
-    const hookPngPath = mode !== AI_REELS_MODES.SKETCH && showHookTitle && hookText
-      ? await createHookTitlePng({ hookText, workDir: jobDir })
-      : null;
-    if (hookPngPath) tempFilesToClean.push(hookPngPath);
-
-    let completedVisuals = 0;
-    const sceneRenderedClips = await runConcurrentPool(scenes, AI_REELS_CONCURRENCY, async (scene, idx) => {
-      const voiceData = sceneVoiceovers[idx];
-      const sceneDuration = voiceData.durationSec;
-      const useOmniVideo =
-        mode === AI_REELS_MODES.VIDEO ||
-        (mode === AI_REELS_MODES.HYBRID && idx === 0);
-
-      const captionOverlays = captions
-        ? await createSceneCaptionOverlays({
-            narration: scene.narration,
-            durationSec: sceneDuration,
-            workDir: jobDir,
-            sceneIndex: idx + 1,
-          })
-        : [];
-      captionOverlays.forEach((c) => tempFilesToClean.push(c.pngPath));
-
-      const sceneClipPath = path.join(jobDir, `scene_clip_${idx + 1}.mp4`);
-      tempFilesToClean.push(sceneClipPath);
-
-      if (mode === AI_REELS_MODES.SKETCH) {
-        this.addLog(jobId, `Drawing animated sketch diagram for scene ${idx + 1}/${scenes.length}...`);
-        await renderSketchSceneClip({
-          scene,
-          sceneIndex: idx,
-          totalScenes: scenes.length,
-          audioPath: voiceData.audioPath,
-          durationSec: sceneDuration,
-          visualStyle,
-          captionOverlays,
-          hookPngPath: null,
-          workDir: jobDir,
-          outputPath: sceneClipPath,
-        });
+      if (Array.isArray(providedScenes) && providedScenes.length > 0) {
+        scenes = normalizeStoryboardScenes(providedScenes, durationSeconds);
       } else {
-        let renderedViaOmni = false;
-        if (useOmniVideo) {
-          this.addLog(jobId, `Generating 9:16 AI video for scene ${idx + 1}/${scenes.length} (Gemini Omni 1.2 Flash · v1beta)...`);
-          const rawVideoPath = path.join(jobDir, `raw_omni_${idx + 1}.mp4`);
-          try {
-            await generateSceneVideo(aiBeta, {
-              prompt: scene.visualPrompt,
-              visualStyle,
-              durationSec: Math.min(15, Math.max(3, Math.ceil(sceneDuration))),
-              outputPath: rawVideoPath,
-            });
-            tempFilesToClean.push(rawVideoPath);
-
-            await renderVideoSceneClip({
-              videoPath: rawVideoPath,
-              audioPath: voiceData.audioPath,
-              durationSec: sceneDuration,
-              captionOverlays,
-              hookPngPath: idx === 0 ? hookPngPath : null,
-              outputPath: sceneClipPath,
-            });
-            renderedViaOmni = true;
-          } catch (omniErr) {
-            if (mode === AI_REELS_MODES.HYBRID) {
-              this.addLog(
-                jobId,
-                `⚠️ Omni video unavailable on this key (${omniErr.message.slice(0, 90)}) — falling back to Nano Banana 2.1 motion for scene ${idx + 1}`
-              );
-            } else {
-              throw omniErr;
-            }
-          }
-        }
-
-        if (!renderedViaOmni) {
-          this.addLog(jobId, `Generating 9:16 artwork for scene ${idx + 1}/${scenes.length} (Nano Banana 2.1)...`);
-          const rawImagePath = path.join(jobDir, `raw_img_${idx + 1}.png`);
-          await generateSceneImage(aiBeta, {
-            prompt: scene.visualPrompt,
-            visualStyle,
-            outputPath: rawImagePath,
-          });
-          tempFilesToClean.push(rawImagePath);
-
-          await renderImageSceneClip({
-            imagePath: rawImagePath,
-            audioPath: voiceData.audioPath,
-            durationSec: sceneDuration,
-            motion: scene.motion,
-            captionOverlays,
-            hookPngPath: idx === 0 ? hookPngPath : null,
-            outputPath: sceneClipPath,
-          });
-        }
+        this.addLog(jobId, 'Planning scenes & animated diagrams with Gemini...');
+        const planned = await this.createStoryboard(
+          { script, durationSeconds, visualStyle },
+          customApiKey
+        );
+        scenes = planned.scenes;
+        reelTitle = providedTitle || planned.title;
+        hookText = providedHook || planned.hookText;
       }
 
-      completedVisuals++;
-      const progressStep = AI_REELS_PROGRESS.VOICEOVER_DONE +
-        Math.round((completedVisuals / scenes.length) * (AI_REELS_PROGRESS.VISUALS_DONE - AI_REELS_PROGRESS.VOICEOVER_DONE));
-      this.updateJob(jobId, { progress: progressStep });
-      return sceneClipPath;
-    });
-
-    // 4. Stitch all rendered scene clips into final 9:16 MP4
-    this.updateJob(jobId, { progress: AI_REELS_PROGRESS.RENDERING });
-    this.addLog(jobId, `Stitching ${sceneRenderedClips.length} scenes into final 1080x1920 AI Reel...`);
-
-    const finalFilename = `ai_reel_${jobId}.mp4`;
-    const finalPath = path.join(jobDir, finalFilename);
-    await concatSceneClips({
-      scenePaths: sceneRenderedClips,
-      workDir: jobDir,
-      outputPath: finalPath,
-    });
-
-    cleanupFiles(tempFilesToClean);
-
-    const totalDuration = sceneVoiceovers.reduce((sum, v) => sum + v.durationSec, 0);
-    const videoUrl = `/videos/aireel_${jobId}/${finalFilename}`;
-
-    this.addLog(jobId, `AI Reel complete! Total duration: ${totalDuration.toFixed(1)}s`);
-    this.updateJob(jobId, {
-      status: 'completed',
-      progress: AI_REELS_PROGRESS.COMPLETE,
-      result: {
+      this.updateJob(jobId, {
         title: reelTitle,
-        hookText,
-        duration: Number(totalDuration.toFixed(1)),
-        mode,
-        visualStyle,
-        voiceName,
-        video_url: videoUrl,
-        filename: finalFilename,
-        sceneCount: scenes.length,
         scenes,
-      },
-    });
+        progress: AI_REELS_PROGRESS.STORYBOARD_DONE,
+      });
+      this.addLog(jobId, `Storyboard ready: ${scenes.length} animated scenes (${visualStyle})`);
+
+      // 2. Generate Edge Neural TTS MP3s + synced wordTimings
+      this.addLog(jobId, `Synthesizing free Edge Neural TTS (${voiceName} · ${voiceStyle})...`);
+      const voiceovers = await generateAllScenesVoiceover({
+        scenes,
+        voiceName,
+        voiceStyle,
+        workDir: jobDir,
+        onLog: (msg) => this.addLog(jobId, msg),
+      });
+      voiceovers.forEach((v) => tempFilesToClean.push(v.audioPath));
+
+      const hydratedScenes = scenes.map((scene, idx) => ({
+        ...scene,
+        audioFilename: voiceovers[idx].audioFilename,
+        durationSec: voiceovers[idx].durationSec,
+        wordTimings: voiceovers[idx].wordTimings,
+      }));
+
+      this.updateJob(jobId, {
+        scenes: hydratedScenes,
+        progress: AI_REELS_PROGRESS.VOICEOVER_DONE,
+      });
+
+      // 3. Render final 1080x1920 30fps MP4 via Remotion
+      const finalFilename = `ai_reel_${jobId}.mp4`;
+      const finalPath = path.join(jobDir, finalFilename);
+
+      await renderExplainerReel({
+        jobId,
+        title: reelTitle,
+        scenes: hydratedScenes,
+        visualStyle,
+        captions,
+        showProgressBar,
+        outputPath: finalPath,
+        onProgress: (pct) => this.updateJob(jobId, { progress: pct }),
+        onLog: (msg) => this.addLog(jobId, msg),
+      });
+
+      const totalDuration = hydratedScenes.reduce((sum, s) => sum + s.durationSec, 0);
+      const videoUrl = `/videos/aireel_${jobId}/${finalFilename}`;
+
+      this.addLog(jobId, `AI Reel complete! Duration: ${totalDuration.toFixed(1)}s`);
+      this.updateJob(jobId, {
+        status: 'completed',
+        progress: AI_REELS_PROGRESS.COMPLETE,
+        result: {
+          title: reelTitle,
+          hookText,
+          duration: Number(totalDuration.toFixed(1)),
+          mode,
+          visualStyle,
+          voiceName,
+          video_url: videoUrl,
+          filename: finalFilename,
+          sceneCount: hydratedScenes.length,
+          scenes: hydratedScenes,
+        },
+      });
+    } finally {
+      cleanupFiles(tempFilesToClean);
+    }
   }
 }

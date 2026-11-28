@@ -1,77 +1,107 @@
-import { VISUAL_STYLES } from './aiReels.constants.js';
+import { TECH_ICON_NAMES, VALID_ITEM_ACCENTS, VALID_SCENE_TYPES, VISUAL_STYLES } from './aiReels.constants.js';
 
 /**
- * Prompt builders for Gemini script writing and scene-by-scene visual storyboarding.
+ * @file aiReels.prompts.js
+ * @description System-design & tech explainer Gemini prompt builders for scriptwriting and Remotion motionPlan storyboarding.
  */
 
 /**
- * Builds prompt for generating a duration-calibrated viral Reels script from a topic.
+ * Builds a punchy tech / system-design explainer script prompt calibrated to target spoken duration.
+ * Structure: Real-world hook -> why naive approach fails -> core architecture -> crisp takeaway.
+ * @param {object} params
+ * @param {string} params.topic
+ * @param {number} [params.durationSeconds=45]
+ * @param {'hinglish'|'hindi'|'english'} [params.language='hinglish']
+ * @param {'energetic'|'storytelling'|'suspense'|'calm'} [params.tone='energetic']
+ * @returns {string}
  */
-export const buildScriptWriterPrompt = ({ topic, durationSeconds = 45, language = 'hinglish', tone = 'energetic' }) => {
-  const approxWords = Math.round(durationSeconds * 2.2);
+export const buildScriptWriterPrompt = ({
+  topic,
+  durationSeconds = 45,
+  language = 'hinglish',
+  tone = 'energetic',
+}) => {
+  const approxWords = Math.round(durationSeconds * 2.3);
   const langRule =
     language === 'hinglish'
-      ? 'Write in natural conversational Hinglish (Roman Hindi + everyday English words, e.g., "Kya aap jaante ho..."), easy to read aloud for TTS.'
+      ? 'Write in crisp natural conversational Hinglish (Roman Hindi + real English tech terms like latency, database, cache, API, throughput — e.g., "Socho aapne UPI se ₹500 bheje aur 2 second mein payment confirm ho gaya..."), easy to pronounce clearly for neural TTS.'
       : language === 'hindi'
-        ? 'Write in crisp modern spoken Hindi (Devanagari script) suitable for viral Reels voiceover.'
-        : 'Write in punchy, conversational modern English suitable for YouTube Shorts / Instagram Reels.';
+        ? 'Write in modern spoken Hindi (Devanagari script) keeping standard technical terms natural and readable for neural voiceover.'
+        : 'Write in crisp, high-retention conversational Indian Tech English suitable for system-design Reels and YouTube Shorts.';
 
-  return `You are a viral short-form video scriptwriter.
-Write a ${durationSeconds}-second vertical Reel/Short voiceover script about: "${topic}".
+  return `You are a top tech & system-design short-form creator (style: punchy visual explainers like ByteByteGo / Saurabh at Scale).
+Write a ${durationSeconds}-second vertical Reel/Short voiceover script explaining: "${topic}".
+
+Narrative Structure (STRICTLY follow this arc):
+1. Real-World Hook (first 3-5 seconds): relatable scenario, surprising scale number, or real engineering failure.
+2. Why the Naive Approach Fails: pinpoint the exact bottleneck (locking, O(N) scan, single DB overload, cold start, etc.).
+3. Core Architecture Solution: explain step-by-step how real production systems solve it cleanly using clear layers/flows/lookup mechanisms.
+4. Crisp Takeaway: memorable 1-line engineering insight or interview punchline.
 
 Requirements:
-- Target length: strictly around ${approxWords} words (so it takes ~${durationSeconds} seconds when spoken aloud).
-- Tone: ${tone}.
+- Target word count: strictly around ${approxWords} words (spoken naturally in ~${durationSeconds}s).
+- Delivery tone: ${tone}.
 - ${langRule}
-- Start immediately with a high-retention 3-second scroll-stopping hook.
-- End with a punchy closing line or question.
-- Output ONLY the spoken narration script text (no stage directions, no "[Scene 1]" labels, no markdown, no hashtags).`;
+- Output ONLY the spoken narration script text (NO stage directions, NO "[Scene 1]", NO markdown headings, NO hashtags, NO emojis).`;
 };
 
 /**
- * Builds prompt to convert a raw script into timed visual scenes for 9:16 vertical Reel generation.
+ * Builds a strict JSON storyboard planner prompt outputting Remotion-ready `motionPlan` cards per scene.
+ * @param {object} params
+ * @param {string} params.script
+ * @param {number} [params.durationSeconds=45]
+ * @param {string} [params.visualStyle='dark_tech']
+ * @param {number} [params.sceneCount]
+ * @returns {string}
  */
-export const buildStoryboardPrompt = ({ script, durationSeconds = 45, visualStyle = 'cinematic', sceneCount }) => {
-  const styleDesc = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.cinematic;
-  const targetScenes = sceneCount || Math.max(3, Math.min(8, Math.round(durationSeconds / 8)));
+export const buildStoryboardPrompt = ({
+  script,
+  durationSeconds = 45,
+  visualStyle = 'dark_tech',
+  sceneCount,
+}) => {
+  const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.dark_tech;
+  const targetScenes = sceneCount || Math.max(4, Math.min(14, Math.round(durationSeconds / 7)));
   const avgSec = Math.max(4, Math.min(12, Math.round(durationSeconds / targetScenes)));
 
-  return `You are an expert vertical short-film director and AI storyboard planner.
-Convert the user's input script into a structured JSON storyboard for a 9:16 vertical Reel.
+  return `You are an expert technical director designing an animated 9:16 system-design & architecture explainer video for Remotion (${theme.label} dark-tech theme).
+Break the input script into ${targetScenes} tight, visually distinct animated scenes (~${avgSec}s each, total ~${durationSeconds}s).
 
 INPUT SCRIPT:
 """
 ${script}
 """
 
-VISUAL STYLE DIRECTION (apply unless user's shot prompts already specify camera/lighting style):
-${styleDesc}
+AVAILABLE SCENE TYPES (STRICTLY vary sceneType across consecutive scenes so visuals NEVER repeat the same layout back-to-back!):
+- "hook_card": High-impact opening stat, question, or production challenge card (best for Scene 1).
+- "architecture_flow": 2-4 system nodes connected by animated data-packet arrows with a short uppercase "connectorLabel" (e.g., "ROUTES TO", "VERIFIES", "PUBLISHES").
+- "layer_stack": Stacked vertical architecture tiers sliding in sequentially with layer badges (e.g., L1 Edge, L2 Cache, L3 DB).
+- "lookup_table": Monospace routing / shard / index lookup table rows with highlighted active match.
+- "comparison_split": Left vs Right cards contrasting Naive/Problem ("red") vs Production/Solution ("emerald").
+- "recap_list": Numbered key architectural takeaways popping in one by one (best for final scene).
 
-INSTRUCTIONS (HANDLE BOTH INPUT TYPES):
-- CASE A — Pre-structured Shot/Scene script (contains labels like "Shot 1:", "Scene 1:", "Image Prompt:", "Video + Audio Prompt:", timestamps like "(0-7 sec)", or quoted dialogues):
-  * Keep the EXACT number of Shots/Scenes defined by the user.
-  * For "narration": extract ONLY the spoken voiceover/character dialogues (e.g., quoted Hindi/English speech lines). NEVER include camera directions, "Image Prompt", "Audio:", or SFX descriptions inside "narration". If a shot has multiple dialogues, combine them naturally as spoken lines.
-  * For "visualPrompt": preserve and merge the user's rich Image Prompt + Video visual/motion description into a vivid 9:16 scene prompt (without text/subtitles).
-  * For "targetSeconds": use the duration implied by the shot's timestamp range (clamped 3-15 seconds).
-- CASE B — Plain voiceover script (paragraph of spoken text):
-  * Split smoothly into ~${targetScenes} sequential scenes (~${avgSec}s each, total ~${durationSeconds}s) preserving the exact spoken words in "narration".
-  * Write detailed 9:16 visual descriptions in English for "visualPrompt" keeping characters & mood cohesive.
-- ALSO ALWAYS generate a "sketchPlan" object for every scene so whiteboard/sketch animated explainer videos work seamlessly:
-  * "layout": "flow" | "compare" | "checklist"
-  * "headerLabel": bold 2-4 word UPPERCASE step title (e.g., "PACKETS & NUMBERING")
-  * "connectorLabel": short uppercase verb between nodes (e.g., "SPLITS INTO", "SENDS ACK", "VERIFIES")
-  * "takeaway": crisp 4-7 word highlight takeaway under the diagram
-  * "nodes": 2 or 3 sequential visual concept boxes, each with:
-    - "icon": strictly one of ["laptop","server","envelope","packet","person","shield","lock","bank","cloud","globe","rocket","lightbulb","warning","check","chart","phone","handshake","database","brain","clock"]
-    - "label": concise bold label (max 22 chars)
-    - "sublabel": short explanation snippet (max 32 chars)
-    - "color": "blue" | "orange" | "teal" | "yellow" | "red"
+AVAILABLE ICONS (use ONLY values from this list):
+${JSON.stringify(TECH_ICON_NAMES)}
+
+AVAILABLE ACCENTS (use ONLY values from this list):
+${JSON.stringify(VALID_ITEM_ACCENTS)}
 
 STRICT OUTPUT RULES:
-1. "motion" must be one of: "zoom_in", "zoom_out", "pan_up", "pan_down".
-2. "targetSeconds" must be an integer between 3 and 15.
-3. "hookText" must be a catchy 3–7 word headline suitable for the top of the reel.
-4. Output STRICTLY valid JSON ONLY (no markdown fences, no commentary):
+1. Preserve the spoken script faithfully across "scenes[].narration" in natural chronological chunks (no stage directions inside narration).
+2. "scenes" length must be between 3 and 16. Each "targetSeconds" must be between 3 and 20.
+3. Every scene MUST include a complete "motionPlan":
+   - "sceneType": one of ${JSON.stringify(VALID_SCENE_TYPES)} (NEVER use the same sceneType on two consecutive scenes!)
+   - "pillTag": short UPPERCASE badge, 1-3 words (e.g., "INTERVIEW Q", "PROBLEM", "LAYER STACK", "SHARD LOOKUP", "CORE FLOW", "RECAP")
+   - "headline": bold 3-7 word technical title for the top stage
+   - "takeaway": short 4-9 word highlight strip shown below the diagram
+   - "connectorLabel": short uppercase verb between nodes (used in architecture_flow, optional otherwise)
+   - "items": 2 to 5 structured visual cards, each with:
+     - "title": concise component/point name (2-5 words)
+     - "subtitle": crisp detail/metric/explanation (2-8 words)
+     - "badge": short tag like "L1", "O(1)", "FAILS", "FAST", "SYNC" (1-2 words, optional)
+     - "accent": "cyan" | "amber" | "emerald" | "red" | "violet"
+     - "icon": one of the allowed icons above
+4. Output STRICTLY valid JSON ONLY (no markdown backticks, no prose before or after JSON):
 
 {
   "title": "Short project title",
@@ -79,19 +109,17 @@ STRICT OUTPUT RULES:
   "scenes": [
     {
       "index": 1,
-      "narration": "Only the spoken dialogue/voiceover for scene 1",
-      "visualPrompt": "Vertical 9:16 cinematic shot of ...",
-      "motion": "zoom_in",
+      "narration": "Exact spoken lines for scene 1",
       "targetSeconds": ${avgSec},
-      "sketchPlan": {
-        "layout": "flow",
-        "headerLabel": "PACKETS & NUMBERING",
-        "connectorLabel": "SPLITS INTO",
-        "takeaway": "Zero data loss — Sahi order!",
-        "nodes": [
-          { "icon": "laptop", "label": "Your Request", "sublabel": "Photo ya download start", "color": "blue" },
-          { "icon": "packet", "label": "Numbered Packets", "sublabel": "#1, #2, #3 sent safely", "color": "orange" },
-          { "icon": "shield", "label": "TCP Guarantee", "sublabel": "Destination par order", "color": "teal" }
+      "motionPlan": {
+        "sceneType": "hook_card",
+        "pillTag": "SYSTEM DESIGN",
+        "headline": "Why 10M Requests Crash Single DB",
+        "takeaway": "One DB cannot scale past 5K writes/sec",
+        "connectorLabel": "OVERLOADS",
+        "items": [
+          { "title": "10M Active Users", "subtitle": "Peak spike hits checkout", "badge": "TRAFFIC", "accent": "cyan", "icon": "globe" },
+          { "title": "Single SQL Master", "subtitle": "Lock contention & CPU 100%", "badge": "BOTTLENECK", "accent": "red", "icon": "warning" }
         ]
       }
     }

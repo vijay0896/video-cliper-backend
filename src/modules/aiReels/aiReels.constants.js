@@ -1,61 +1,121 @@
 /**
  * @file src/modules/aiReels/aiReels.constants.js
- * @description Configuration presets, Gemini models, visual styles, and voice options for AI Script-to-Reels generation.
+ * @description Free-tier presets, dark-tech Remotion themes, Edge TTS Indian voices, and pipeline constants for AI Tech Explainer Reels.
  */
 
 export const AI_REELS_MODELS = {
   TEXT: 'gemini-4-hydrogen',
-  IMAGE_PRIMARY: 'gemini-nano-banana-2.1',
-  IMAGE_FALLBACK: 'gemini-3.1-flash-lite-image',
-  TTS_PRIMARY: 'gemini-3.8-flash-tts',
-  TTS_FALLBACK: 'gemini-3.8-flash-lite-tts',
-  VIDEO_OMNI: 'gemini-omni-1.2-flash',
-  VIDEO_OMNI_FALLBACK: 'gemini-omni-1.1-flash',
 };
 
 export const AI_REELS_MODES = {
-  SKETCH: 'sketch',
-  STORYBOARD: 'storyboard',
-  HYBRID: 'hybrid',
-  VIDEO: 'video',
+  TECH_EXPLAINER: 'tech_explainer',
 };
 
 export const VISUAL_STYLES = {
-  whiteboard: 'Clean warm sketchbook paper whiteboard, hand-drawn charcoal ink outlines, marker highlights',
-  blueprint: 'Dark tech blueprint chalkboard, glowing cyan and amber chalk lines, grid background',
-  cinematic: 'Cinematic photorealistic 35mm film, dramatic volumetric lighting, shallow depth of field, rich color grading',
-  realistic: 'Ultra-realistic candid photography, natural daylight, sharp textures, authentic real-world setting',
-  anime: 'High-budget Japanese anime aesthetic, vibrant cel-shading, expressive lighting, Makoto Shinkai atmosphere',
-  dark_doc: 'Moody dark documentary style, noir chiaroscuro shadows, atmospheric fog, intense dramatic contrast',
-  pixar_3d: 'Stylized 3D animated cinema look, soft global illumination, expressive characters, vibrant colors',
-  cyberpunk: 'Futuristic cyberpunk neon cityscape, glowing reflections, rain-slicked surfaces, high-contrast teal and orange',
+  dark_tech: {
+    label: 'Dark Tech',
+    subtitle: 'Deep Slate · Cyan & Amber',
+    bg: '#090D16',
+    cardBg: '#111827',
+    border: '#1E293B',
+    accentPrimary: '#38BDF8',
+    accentSecondary: '#F59E0B',
+    textPrimary: '#F8FAFC',
+    textMuted: '#94A3B8',
+  },
+  midnight_emerald: {
+    label: 'Midnight Emerald',
+    subtitle: 'Obsidian · Emerald & Lime',
+    bg: '#07110E',
+    cardBg: '#0D1F1A',
+    border: '#16352C',
+    accentPrimary: '#10B981',
+    accentSecondary: '#A3E635',
+    textPrimary: '#F0FDF4',
+    textMuted: '#8EAFA4',
+  },
+  cyber_violet: {
+    label: 'Cyber Violet',
+    subtitle: 'Midnight · Violet & Pink',
+    bg: '#0D091A',
+    cardBg: '#16102B',
+    border: '#2A1F4D',
+    accentPrimary: '#A855F7',
+    accentSecondary: '#EC4899',
+    textPrimary: '#FAF5FF',
+    textMuted: '#A79EC2',
+  },
 };
 
 export const VOICE_PRESETS = [
-  { id: 'Puck', label: 'Puck · Upbeat & Energetic' },
-  { id: 'Kore', label: 'Kore · Firm & Clear' },
-  { id: 'Fenrir', label: 'Fenrir · Excitable & Bold' },
-  { id: 'Charon', label: 'Charon · Deep & Informative' },
-  { id: 'Zephyr', label: 'Zephyr · Bright & Crisp' },
-  { id: 'Aoede', label: 'Aoede · Smooth & Conversational' },
-  { id: 'Sulafat', label: 'Sulafat · Warm Storytelling' },
-  { id: 'Gacrux', label: 'Gacrux · Mature & Authoritative' },
+  { id: 'hi-IN-MadhurNeural', label: 'Madhur · Hindi/Hinglish Male', rate: '+8%' },
+  { id: 'hi-IN-SwaraNeural', label: 'Swara · Hindi/Hinglish Female', rate: '+6%' },
+  { id: 'en-IN-PrabhatNeural', label: 'Prabhat · Indian English Male', rate: '+6%' },
+  { id: 'en-IN-NeerjaNeural', label: 'Neerja · Indian English Female', rate: '+6%' },
 ];
 
-export const VOICE_STYLE_DIRECTIVES = {
-  energetic: 'energetic, fast-paced, punchy viral reel narration with dynamic emphasis',
-  storytelling: 'warm, engaging, cinematic storytelling pace with natural pauses',
-  suspense: 'intense, dramatic, mysterious documentary narration with suspenseful pacing',
-  calm: 'calm, confident, crisp explanatory tone',
+export const VOICE_STYLE_RATE_DELTA = {
+  energetic: 4,
+  storytelling: 0,
+  suspense: -3,
+  calm: -2,
+};
+
+export const VALID_SCENE_TYPES = [
+  'hook_card',
+  'architecture_flow',
+  'layer_stack',
+  'lookup_table',
+  'comparison_split',
+  'recap_list',
+];
+
+export const VALID_ITEM_ACCENTS = ['cyan', 'amber', 'emerald', 'red', 'violet'];
+
+export const TECH_ICON_NAMES = [
+  'laptop',
+  'server',
+  'database',
+  'cloud',
+  'shield',
+  'packet',
+  'cpu',
+  'mobile',
+  'globe',
+  'check',
+  'warning',
+  'rocket',
+];
+
+export const DEFAULT_MOTION_PLAN = {
+  sceneType: 'architecture_flow',
+  pillTag: 'ARCHITECTURE',
+  headline: 'How the Request Flows',
+  takeaway: 'Clean separation keeps latency sub-50ms',
+  connectorLabel: 'ROUTES TO',
+  items: [
+    {
+      title: 'Client Request',
+      subtitle: 'HTTPS payload sent',
+      badge: 'EDGE',
+      accent: 'cyan',
+      icon: 'laptop',
+    },
+    {
+      title: 'API Gateway',
+      subtitle: 'Auth & rate limit check',
+      badge: 'CORE',
+      accent: 'amber',
+      icon: 'server',
+    },
+  ],
 };
 
 export const AI_REELS_PROGRESS = {
   INITIAL: 0,
   STORYBOARD_DONE: 15,
-  VOICEOVER_DONE: 35,
-  VISUALS_DONE: 75,
-  RENDERING: 85,
+  VOICEOVER_DONE: 40,
+  RENDER_START: 40,
+  RENDER_END: 98,
   COMPLETE: 100,
 };
-
-export const AI_REELS_CONCURRENCY = 2;
