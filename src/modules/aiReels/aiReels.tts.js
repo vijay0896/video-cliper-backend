@@ -26,6 +26,32 @@ const EDGE_USER_AGENT =
 const SILENCE_AND_LOUDNORM_FILTER =
   'silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=-1:stop_duration=0.18:stop_threshold=-42dB,loudnorm=I=-16:TP=-1.5:LRA=11';
 
+const DEVANAGARI_RE = /[\u0900-\u097F]/;
+
+/**
+ * Checks whether an Edge voice ID natively synthesizes Devanagari script (hi-IN or MultilingualNeural).
+ * Single-locale English voices (e.g., en-IN-PrabhatNeural) return 0 audio bytes on Devanagari input.
+ * @param {string} voiceId
+ * @returns {boolean}
+ */
+const supportsDevanagariScript = (voiceId = '') =>
+  /^hi-IN-/i.test(voiceId) || /MultilingualNeural$/i.test(voiceId);
+
+/**
+ * Normalizes punctuation/symbols that can stall TTS synthesizers without altering spoken words.
+ * @param {string} text
+ * @returns {string}
+ */
+const sanitizeTtsText = (text = '') =>
+  String(text)
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[—–]/g, ', ')
+    .replace(/…/g, '...')
+    .replace(/₹\s*(\d+)/g, '$1 rupees ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /**
  * Escapes characters unsafe inside SSML XML text nodes.
  * @param {string} text
@@ -41,18 +67,30 @@ const escapeXml = (text = '') =>
     .replace(/'/g, '&apos;');
 
 /**
- * Converts a short Edge voice ID to SSML full voice format.
- * Supports multilingual and Indian voices cleanly.
+ * Converts a short Edge voice ID to SSML full voice format + matching xml:lang locale.
  * @param {string} voiceId
- * @returns {string}
+ * @returns {{ fullVoice: string, locale: string }}
  */
-const formatSsmlVoiceName = (voiceId = 'en-US-AndrewMultilingualNeural') => {
-  if (voiceId.startsWith('Microsoft Server Speech')) return voiceId;
+const formatSsmlVoiceInfo = (voiceId = 'en-US-AndrewMultilingualNeural') => {
+  if (voiceId.startsWith('Microsoft Server Speech')) {
+    const locMatch = /\(([a-z]{2,}-[A-Z]{2,}),/.exec(voiceId);
+    return { fullVoice: voiceId, locale: locMatch ? locMatch[1] : 'en-US' };
+  }
   const match = /^([a-z]{2,})-([A-Z]{2,})-(.+Neural)$/.exec(voiceId.trim());
-  if (!match) return 'Microsoft Server Speech Text to Speech Voice (en-US, AndrewMultilingualNeural)';
+  if (!match) {
+    return {
+      fullVoice: 'Microsoft Server Speech Text to Speech Voice (en-US, AndrewMultilingualNeural)',
+      locale: 'en-US',
+    };
+  }
   const [, lang, region, name] = match;
-  return `Microsoft Server Speech Text to Speech Voice (${lang}-${region}, ${name})`;
+  return {
+    fullVoice: `Microsoft Server Speech Text to Speech Voice (${lang}-${region}, ${name})`,
+    locale: `${lang}-${region}`,
+  };
 };
+
+const formatSsmlVoiceName = (voiceId) => formatSsmlVoiceInfo(voiceId).fullVoice;
 
 /**
  * Computes prosody `{ rate, pitch }` from preset metadata + delivery style.
@@ -265,9 +303,10 @@ const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate, pitch }) => {
         `Path:speech.config\r\n\r\n` +
         `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"true"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`;
 
+      const { fullVoice, locale } = formatSsmlVoiceInfo(voice);
       const ssml =
-        `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>` +
-        `<voice name='${formatSsmlVoiceName(voice)}'>` +
+        `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${locale}'>` +
+        `<voice name='${fullVoice}'>` +
         `<prosody pitch='${pitch}' rate='${rate}' volume='+0%'>${escapeXml(text)}</prosody>` +
         `</voice></speak>`;
 
@@ -389,42 +428,87 @@ const polishSceneAudioWithFfmpeg = async (rawPath, processedPath) => {
   return Number(Math.max(1.0, Number(probe?.duration) || 2.5).toFixed(3));
 };
 
+const resolveSceneSpeechTarget = ({ voiceName, narration, ttsText }) => {
+  const preferredText = sanitizeTtsText((ttsText && ttsText.trim()) || narration);
+  const romanFallback = sanitizeTtsText(narration);
+
+  if (supportsDevanagariScript(voiceName) || !DEVANAGARI_RE.test(preferredText)) {
+    return { effectiveVoice: voiceName, spokenInput: preferredText };
+  }
+
+  // Single-locale English voices (like en-IN-PrabhatNeural) return 0 audio bytes on Devanagari script:
+  // use clean Roman narration when available, otherwise fall back to Hindi Neural voice.
+  if (romanFallback && !DEVANAGARI_RE.test(romanFallback)) {
+    return { effectiveVoice: voiceName, spokenInput: romanFallback };
+  }
+
+  return { effectiveVoice: 'hi-IN-MadhurNeural', spokenInput: preferredText };
+};
+
 /**
- * Synthesizes TTS audio from `ttsText || narration`, polishes via FFmpeg, re-probes duration,
+ * Synthesizes TTS audio from compatible `ttsText`/`narration`, polishes via FFmpeg, re-probes duration,
  * and aligns word timings cleanly to Roman `narration`.
  * @param {object} params
  * @param {string} params.narration
  * @param {string} [params.ttsText]
  * @param {string} params.voiceName
  * @param {{ rate: string, pitch: string }} params.prosody
+ * @param {string} params.voiceStyle
  * @param {string} params.workDir
  * @param {number} params.sceneNumber
  * @returns {Promise<{ audioPath: string, audioFilename: string, durationSec: number, wordTimings: Array<object> }>}
  */
-const synthesizeSingleScene = async ({ narration, ttsText, voiceName, prosody, workDir, sceneNumber }) => {
-  const spokenInput = (ttsText && ttsText.trim()) || narration;
+const synthesizeSingleScene = async ({
+  narration,
+  ttsText,
+  voiceName,
+  prosody,
+  voiceStyle,
+  workDir,
+  sceneNumber,
+}) => {
+  const { effectiveVoice, spokenInput } = resolveSceneSpeechTarget({ voiceName, narration, ttsText });
+  const effectiveProsody =
+    effectiveVoice === voiceName ? prosody : resolveEffectiveProsody(effectiveVoice, voiceStyle);
+
   const rawPath = path.join(workDir, `raw_tts_${sceneNumber}.mp3`);
   const audioFilename = `tts_${sceneNumber}.mp3`;
   const audioPath = path.join(workDir, audioFilename);
 
   let synthesis = null;
   let lastError = null;
+  let currentVoice = effectiveVoice;
+  let currentText = spokenInput;
+  let currentProsody = effectiveProsody;
 
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       synthesis = await synthesizeViaEdgeV2WebSocket({
-        text: spokenInput,
-        voice: voiceName,
-        rate: prosody.rate,
-        pitch: prosody.pitch,
+        text: currentText,
+        voice: currentVoice,
+        rate: currentProsody.rate,
+        pitch: currentProsody.pitch,
       });
       break;
     } catch (err) {
       lastError = err;
-      logger.warn(`[AiReelsTTS] Scene ${sceneNumber} V2 attempt ${attempt} failed: ${err.message}`);
+      logger.warn(`[AiReelsTTS] Scene ${sceneNumber} V2 attempt ${attempt} (${currentVoice}) failed: ${err.message}`);
+
+      if (/zero audio bytes/i.test(err.message)) {
+        const cleanRoman = sanitizeTtsText(narration);
+        if (cleanRoman && cleanRoman !== currentText && supportsDevanagariScript(currentVoice) === false) {
+          currentText = cleanRoman;
+        } else {
+          currentVoice = DEVANAGARI_RE.test(currentText)
+            ? 'en-US-AndrewMultilingualNeural'
+            : 'hi-IN-MadhurNeural';
+          currentProsody = resolveEffectiveProsody(currentVoice, voiceStyle);
+        }
+      }
+
       if (attempt < 4) {
         const isTransient = /429|503|timeout/i.test(err.message);
-        await new Promise((r) => setTimeout(r, isTransient ? attempt * 1800 : 800));
+        await new Promise((r) => setTimeout(r, isTransient ? attempt * 1800 : 700));
       }
     }
   }
@@ -432,10 +516,10 @@ const synthesizeSingleScene = async ({ narration, ttsText, voiceName, prosody, w
   if (!synthesis) {
     try {
       synthesis = await synthesizeViaUniversalFallback({
-        text: spokenInput,
-        voice: voiceName,
-        rate: prosody.rate,
-        pitch: prosody.pitch,
+        text: currentText,
+        voice: currentVoice,
+        rate: currentProsody.rate,
+        pitch: currentProsody.pitch,
       });
     } catch (fallbackErr) {
       throw new AppError(
@@ -490,6 +574,7 @@ export const generateAllScenesVoiceover = async ({
       ttsText: scene.ttsText,
       voiceName,
       prosody,
+      voiceStyle,
       workDir,
       sceneNumber: idx + 1,
     });
@@ -501,7 +586,7 @@ export const generateAllScenesVoiceover = async ({
     results.push(res);
 
     if (idx < scenes.length - 1) {
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 450));
     }
   }
 
