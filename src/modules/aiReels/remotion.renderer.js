@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { execa } from 'execa';
 import { bundle } from '@remotion/bundler';
@@ -7,17 +8,48 @@ import { ensureBrowser, renderMedia, selectComposition } from '@remotion/rendere
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../core/utils/appError.js';
-import { AI_REELS_PROGRESS, VISUAL_STYLES } from './aiReels.constants.js';
+import {
+  AI_REELS_MODES,
+  AI_REELS_PROGRESS,
+  DIORAMA_ENVIRONMENTS,
+  VISUAL_STYLES,
+} from './aiReels.constants.js';
 
 /**
  * @file remotion.renderer.js
- * @description Bundles the Remotion TechExplainer composition once in memory, provisions default micro-SFX, and renders 1080x1920 30fps MP4 videos.
+ * @description Bundles 2D TechExplainer and 3D IsometricExplainer compositions separately in memory, provisions default micro-SFX, and renders 1080x1920 30fps MP4 videos.
  */
 
+const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const REMOTION_ENTRY = path.resolve(__dirname, 'remotion', 'index.js');
+const REMOTION_2D_ENTRY = path.resolve(__dirname, 'remotion', 'index.js');
+const REMOTION_3D_ENTRY = path.resolve(__dirname, 'remotion', 'isometric.index.js');
 const PUBLIC_AUDIO_DIR = path.resolve(__dirname, '..', '..', '..', 'public', 'audio');
+
+const REQUIRED_3D_PACKAGES = ['three', '@react-three/fiber', '@remotion/three'];
+
+/**
+ * Verifies 3D WebGL dependencies are installed before invoking Remotion Webpack bundler.
+ */
+const assert3DDependenciesInstalled = () => {
+  const missing = REQUIRED_3D_PACKAGES.filter((pkg) => {
+    try {
+      require.resolve(pkg);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+
+  if (missing.length > 0) {
+    throw new AppError(
+      `3D Isometric mode requires missing packages (${missing.join(', ')}). Run inside OPENSHORTS-BACKEND: npm install three "@react-three/fiber@^8" @remotion/three@4.0.544`,
+      503,
+      'MISSING_3D_DEPENDENCIES'
+    );
+  }
+};
 
 let pendingSfxPromise = null;
 
@@ -128,47 +160,62 @@ const resolveOptionalAudioAssets = async () => {
   };
 };
 
-let cachedBundlePath = null;
-let pendingBundlePromise = null;
+const bundleCache = new Map();
+const pendingBundles = new Map();
 
 /**
- * Ensures Headless Chromium and returns the cached Webpack bundle path for the Remotion composition.
+ * Ensures Headless Chromium and returns the cached Webpack bundle path for the requested mode entry (`tech_explainer` or `isometric_3d`).
+ * Isolates 2D and 3D bundles so 2D renders never load Three.js and 3D failures never poison 2D caching.
+ * @param {string} [mode=AI_REELS_MODES.TECH_EXPLAINER]
  * @param {function} [onLog]
  * @returns {Promise<string>}
  */
-export const getOrCreateRemotionBundle = async (onLog) => {
-  if (cachedBundlePath && fs.existsSync(cachedBundlePath)) {
-    return cachedBundlePath;
+export const getOrCreateRemotionBundle = async (mode = AI_REELS_MODES.TECH_EXPLAINER, onLog) => {
+  const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
+  if (is3D) {
+    assert3DDependenciesInstalled();
   }
 
-  if (!pendingBundlePromise) {
-    pendingBundlePromise = (async () => {
+  const cacheKey = is3D ? AI_REELS_MODES.ISOMETRIC_3D : AI_REELS_MODES.TECH_EXPLAINER;
+  const entryPoint = is3D ? REMOTION_3D_ENTRY : REMOTION_2D_ENTRY;
+
+  const existingPath = bundleCache.get(cacheKey);
+  if (existingPath && fs.existsSync(existingPath)) {
+    return existingPath;
+  }
+
+  if (!pendingBundles.has(cacheKey)) {
+    const bundlePromise = (async () => {
       try {
-        logger.info(`[RemotionRenderer] Preparing headless browser & bundling composition: ${REMOTION_ENTRY}`);
-        if (onLog) onLog('Preparing Remotion 30fps engine & bundling visual templates...');
+        logger.info(`[RemotionRenderer] Preparing headless browser & bundling (${cacheKey}): ${entryPoint}`);
+        if (onLog) {
+          onLog(`Preparing Remotion 30fps engine & bundling ${is3D ? '3D Isometric' : '2D'} templates...`);
+        }
 
         await ensureBrowser();
         const serveUrl = await bundle({
-          entryPoint: REMOTION_ENTRY,
+          entryPoint,
           onProgress: (pct) => {
             if (pct === 100) {
-              logger.info('[RemotionRenderer] Remotion bundle complete and cached in memory');
+              logger.info(`[RemotionRenderer] Remotion bundle (${cacheKey}) complete and cached in memory`);
             }
           },
         });
 
-        cachedBundlePath = serveUrl;
+        bundleCache.set(cacheKey, serveUrl);
         return serveUrl;
       } catch (err) {
-        cachedBundlePath = null;
+        bundleCache.delete(cacheKey);
         throw err;
       } finally {
-        pendingBundlePromise = null;
+        pendingBundles.delete(cacheKey);
       }
     })();
+
+    pendingBundles.set(cacheKey, bundlePromise);
   }
 
-  return pendingBundlePromise;
+  return pendingBundles.get(cacheKey);
 };
 
 /**
@@ -189,17 +236,25 @@ export const getOrCreateRemotionBundle = async (onLog) => {
 export const renderExplainerReel = async ({
   jobId,
   title,
+  mode = AI_REELS_MODES.TECH_EXPLAINER,
   scenes,
   visualStyle = 'dark_tech',
+  dioramaEnvironment = 'midnight_city',
+  worldMap = null,
   captions = true,
   showProgressBar = true,
   outputPath,
   onProgress,
   onLog,
 }) => {
+  const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
+  const cacheKey = is3D ? AI_REELS_MODES.ISOMETRIC_3D : AI_REELS_MODES.TECH_EXPLAINER;
   try {
-    const serveUrl = await getOrCreateRemotionBundle(onLog);
+    const serveUrl = await getOrCreateRemotionBundle(mode, onLog);
+    const compositionId = is3D ? 'IsometricExplainer' : 'TechExplainer';
     const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.dark_tech;
+    const environment =
+      DIORAMA_ENVIRONMENTS[dioramaEnvironment] || DIORAMA_ENVIRONMENTS.midnight_city;
 
     const remotionScenes = scenes.map((scene) => ({
       index: scene.index,
@@ -209,30 +264,46 @@ export const renderExplainerReel = async ({
         scene.audioUrl ||
         `http://127.0.0.1:${env.PORT}/videos/aireel_${jobId}/${scene.audioFilename}`,
       wordTimings: scene.wordTimings || [],
-      motionPlan: scene.motionPlan,
+      ...(scene.motionPlan ? { motionPlan: scene.motionPlan } : {}),
+      ...(scene.dioramaPlan ? { dioramaPlan: scene.dioramaPlan } : {}),
     }));
 
     const { bgmUrl, whooshUrl, popUrl } = await resolveOptionalAudioAssets();
 
-    const inputProps = {
-      title: title || 'Tech Explainer Reel',
-      theme,
-      captions: Boolean(captions),
-      showProgressBar: Boolean(showProgressBar),
-      bgmUrl,
-      whooshUrl,
-      popUrl,
-      scenes: remotionScenes,
-    };
+    const inputProps = is3D
+      ? {
+          title: title || '3D Isometric Diorama',
+          environment,
+          worldMap: worldMap || { worldEntities: [], paths: [] },
+          captions: Boolean(captions),
+          showProgressBar: Boolean(showProgressBar),
+          bgmUrl,
+          whooshUrl,
+          scenes: remotionScenes,
+        }
+      : {
+          title: title || 'Tech Explainer Reel',
+          theme,
+          captions: Boolean(captions),
+          showProgressBar: Boolean(showProgressBar),
+          bgmUrl,
+          whooshUrl,
+          popUrl,
+          scenes: remotionScenes,
+        };
 
     const composition = await selectComposition({
       serveUrl,
-      id: 'TechExplainer',
+      id: compositionId,
       inputProps,
     });
 
     if (onLog) {
-      onLog(`Rendering ${composition.durationInFrames} frames (1080×1920 @ 30fps) via Remotion...`);
+      onLog(
+        `Rendering ${composition.durationInFrames} frames (1080×1920 @ 30fps · ${
+          is3D ? '3D Isometric WebGL' : '2D Card Engine'
+        }) via Remotion...`
+      );
     }
 
     let lastReportedPct = AI_REELS_PROGRESS.RENDER_START;
@@ -244,6 +315,13 @@ export const renderExplainerReel = async ({
       codec: 'h264',
       outputLocation: outputPath,
       inputProps,
+      ...(is3D
+        ? {
+            chromiumOptions: {
+              gl: process.platform === 'darwin' ? 'angle' : 'swangle',
+            },
+          }
+        : {}),
       onProgress: ({ progress }) => {
         const mapped =
           AI_REELS_PROGRESS.RENDER_START +
@@ -267,6 +345,8 @@ export const renderExplainerReel = async ({
 
     return outputPath;
   } catch (err) {
+    bundleCache.delete(cacheKey);
+    if (err instanceof AppError) throw err;
     logger.error(`[RemotionRenderer] Render failed for job ${jobId}: ${err.message}`);
     throw new AppError(
       `Remotion rendering failed: ${err.message}`,

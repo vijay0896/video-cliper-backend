@@ -12,11 +12,13 @@ import {
   AI_REELS_PROGRESS,
 } from './aiReels.constants.js';
 import {
+  buildIsometricStoryboardPrompt,
   buildScriptWriterPrompt,
   buildStoryboardPrompt,
 } from './aiReels.prompts.js';
 import {
   createAiReelsClients,
+  normalizeIsometricStoryboard,
   normalizeStoryboardScenes,
 } from './aiReels.utils.js';
 import { generateAllScenesVoiceover } from './aiReels.tts.js';
@@ -65,16 +67,31 @@ export class AiReelsService {
    * @returns {Promise<{ title: string, hookText: string, scenes: Array<object> }>}
    */
   static async createStoryboard(
-    { script, durationSeconds = 45, visualStyle = 'dark_tech', language = 'hinglish' },
+    {
+      script,
+      durationSeconds = 45,
+      mode = AI_REELS_MODES.TECH_EXPLAINER,
+      visualStyle = 'dark_tech',
+      dioramaEnvironment = 'midnight_city',
+      language = 'hinglish',
+    },
     customApiKey
   ) {
     const { ai } = createAiReelsClients(customApiKey);
-    const prompt = buildStoryboardPrompt({ script, durationSeconds, visualStyle, language });
+    const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
+    const prompt = is3D
+      ? buildIsometricStoryboardPrompt({
+          script,
+          durationSeconds,
+          dioramaEnvironment,
+          language,
+        })
+      : buildStoryboardPrompt({ script, durationSeconds, visualStyle, language });
 
     const raw = await executeWithModelFallback(
       ai,
       [{ role: 'user', parts: [{ text: prompt }] }],
-      'AiReelsStoryboard'
+      is3D ? 'AiReelsIsometricStoryboard' : 'AiReelsStoryboard'
     );
 
     const parsed = parseLlmJson(raw, null);
@@ -90,6 +107,28 @@ export class AiReelsService {
       );
     }
 
+    if (is3D) {
+      const normalized = normalizeIsometricStoryboard({
+        rawScenes,
+        worldEntities: parsed?.worldEntities,
+        paths: parsed?.paths,
+        durationSeconds,
+      });
+
+      if (normalized.scenes.length === 0) {
+        throw new AppError('Generated 3D storyboard contained no valid scenes', 502, 'STORYBOARD_EMPTY');
+      }
+
+      return {
+        title: String(parsedTitle || '3D Isometric System Reel').trim(),
+        hookText: String(parsedHook || parsedTitle || '').trim(),
+        mode,
+        dioramaEnvironment,
+        worldMap: normalized.worldMap,
+        scenes: normalized.scenes,
+      };
+    }
+
     const scenes = normalizeStoryboardScenes(rawScenes, durationSeconds);
     if (scenes.length === 0) {
       throw new AppError('Generated storyboard contained no valid scenes', 502, 'STORYBOARD_EMPTY');
@@ -98,6 +137,8 @@ export class AiReelsService {
     return {
       title: String(parsedTitle || 'Tech Explainer Reel').trim(),
       hookText: String(parsedHook || parsedTitle || '').trim(),
+      mode,
+      visualStyle,
       scenes,
     };
   }
@@ -193,12 +234,14 @@ export class AiReelsService {
     const {
       script,
       scenes: providedScenes,
+      worldMap: providedWorldMap,
       title: providedTitle,
       hookText: providedHook,
       durationSeconds = 45,
       language = 'hinglish',
       mode = AI_REELS_MODES.TECH_EXPLAINER,
       visualStyle = 'dark_tech',
+      dioramaEnvironment = 'midnight_city',
       voiceName = 'Charon',
       voiceStyle = 'founder_explainer',
       captions = true,
@@ -206,24 +249,43 @@ export class AiReelsService {
     } = payload;
 
     const tempFilesToClean = [];
+    const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
 
     try {
       this.updateJob(jobId, { status: 'processing', progress: 5 });
 
       // 1. Plan Storyboard JSON via Gemini Text (if user did not supply pre-edited scenes)
       let scenes = [];
-      let reelTitle = providedTitle || 'Tech Explainer Reel';
+      let worldMap = providedWorldMap || null;
+      let reelTitle = providedTitle || (is3D ? '3D Isometric Explainer Reel' : 'Tech Explainer Reel');
       let hookText = providedHook || '';
 
       if (Array.isArray(providedScenes) && providedScenes.length > 0) {
-        scenes = normalizeStoryboardScenes(providedScenes, durationSeconds);
+        if (is3D) {
+          const normalized3D = normalizeIsometricStoryboard({
+            rawScenes: providedScenes,
+            worldEntities: providedWorldMap?.worldEntities,
+            paths: providedWorldMap?.paths,
+            durationSeconds,
+          });
+          scenes = normalized3D.scenes;
+          worldMap = normalized3D.worldMap;
+        } else {
+          scenes = normalizeStoryboardScenes(providedScenes, durationSeconds);
+        }
       } else {
-        this.addLog(jobId, 'Planning scenes & animated diagrams with Gemini...');
+        this.addLog(
+          jobId,
+          is3D
+            ? 'Planning 3D Isometric World Map & camera diorama with Gemini...'
+            : 'Planning scenes & animated diagrams with Gemini...'
+        );
         const planned = await this.createStoryboard(
-          { script, durationSeconds, visualStyle, language },
+          { script, durationSeconds, mode, visualStyle, dioramaEnvironment, language },
           customApiKey
         );
         scenes = planned.scenes;
+        worldMap = planned.worldMap || null;
         reelTitle = providedTitle || planned.title;
         hookText = providedHook || planned.hookText;
       }
@@ -231,9 +293,15 @@ export class AiReelsService {
       this.updateJob(jobId, {
         title: reelTitle,
         scenes,
+        ...(worldMap ? { worldMap } : {}),
         progress: AI_REELS_PROGRESS.STORYBOARD_DONE,
       });
-      this.addLog(jobId, `Storyboard ready: ${scenes.length} animated scenes (${visualStyle})`);
+      this.addLog(
+        jobId,
+        is3D
+          ? `3D Diorama ready: ${scenes.length} scenes · ${worldMap?.worldEntities?.length || 0} props (${dioramaEnvironment})`
+          : `Storyboard ready: ${scenes.length} animated scenes (${visualStyle})`
+      );
 
       // 2. Synthesize Hybrid Voiceover (Gemini Studio Batch Primary -> Edge Neural TTS Fallback)
       let aiBeta = null;
@@ -272,8 +340,11 @@ export class AiReelsService {
       await renderExplainerReel({
         jobId,
         title: reelTitle,
+        mode,
         scenes: hydratedScenes,
         visualStyle,
+        dioramaEnvironment,
+        worldMap,
         captions,
         showProgressBar,
         outputPath: finalPath,
@@ -294,6 +365,8 @@ export class AiReelsService {
           duration: Number(totalDuration.toFixed(1)),
           mode,
           visualStyle,
+          dioramaEnvironment,
+          worldMap,
           voiceName,
           voiceStyle,
           voiceEngine: voiceovers[0]?.engine || 'unknown',

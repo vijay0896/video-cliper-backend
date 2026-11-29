@@ -4,6 +4,8 @@ import { AppError } from '../../core/utils/appError.js';
 import {
   DEFAULT_MOTION_PLAN,
   TECH_ICON_NAMES,
+  VALID_ACTION_TYPES,
+  VALID_ENTITY_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
 } from './aiReels.constants.js';
@@ -331,4 +333,212 @@ export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) 
       motionPlan: normalizeMotionPlan(scene, idx, count),
     };
   });
+};
+
+const DEFAULT_ISO_COLORS = ['#38BDF8', '#F97316', '#10B981', '#A855F7', '#F59E0B', '#EC4899'];
+
+const DEFAULT_FALLBACK_WORLD = [
+  { id: 'client_app', type: 'user', label: 'Client App', x: -3.1, z: 2.3, color: '#38BDF8' },
+  { id: 'edge_gateway', type: 'gateway', label: 'API Gateway', x: -0.2, z: 0.4, color: '#F97316' },
+  { id: 'rate_bucket', type: 'bucket', label: 'Token Bucket', x: 2.5, z: -1.6, color: '#F59E0B' },
+  { id: 'core_db', type: 'database', label: 'Ledger DB', x: 2.8, z: 2.2, color: '#10B981' },
+];
+
+const normalizeMetricItem = (metric) => {
+  if (typeof metric === 'string') {
+    const parts = metric.split(':');
+    if (parts.length >= 2) {
+      return {
+        label: parts[0].trim().slice(0, 32),
+        value: parts.slice(1).join(':').trim().slice(0, 50),
+        status: 'info',
+      };
+    }
+    return { label: '', value: metric.trim().slice(0, 60), status: 'info' };
+  }
+  return {
+    label: String(metric?.label || '').trim().slice(0, 32),
+    value: String(metric?.value || '').trim().slice(0, 50),
+    status: String(metric?.status || 'info').trim(),
+  };
+};
+
+/**
+ * Ensures 3D world entities sit cleanly separated across [-4..4] x [-4..4] without stacking on top of each other.
+ * @param {Array<object>} rawEntities
+ * @returns {Array<object>}
+ */
+const normalizeWorldEntities = (rawEntities = []) => {
+  const source = Array.isArray(rawEntities) && rawEntities.length >= 2 ? rawEntities : DEFAULT_FALLBACK_WORLD;
+  const placed = [];
+
+  for (let i = 0; i < Math.min(6, source.length); i += 1) {
+    const raw = source[i] || {};
+    const id = String(raw.id || `node_${i + 1}`)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_') || `node_${i + 1}`;
+    const type = VALID_ENTITY_TYPES.includes(String(raw.type || '').toLowerCase())
+      ? String(raw.type).toLowerCase()
+      : 'server';
+    const label = String(raw.label || id).trim().slice(0, 42);
+    const color = /^#[0-9A-Fa-f]{6}$/.test(String(raw.color || ''))
+      ? raw.color
+      : DEFAULT_ISO_COLORS[i % DEFAULT_ISO_COLORS.length];
+
+    let x = Math.max(-4, Math.min(4, Number.isFinite(Number(raw.x)) ? Number(raw.x) : (i % 2 === 0 ? -2.4 : 2.4)));
+    let z = Math.max(-4, Math.min(4, Number.isFinite(Number(raw.z)) ? Number(raw.z) : (i < 2 ? -2.0 : 2.0)));
+
+    // Keep props spatially separated (min 1.9 units apart)
+    for (let tries = 0; tries < placed.length; tries += 1) {
+      const other = placed[tries];
+      const dx = x - other.x;
+      const dz = z - other.z;
+      if (Math.hypot(dx, dz) < 1.9) {
+        const angle = (i * Math.PI * 2) / Math.max(3, Math.min(6, source.length));
+        x = Number((Math.cos(angle) * 2.9).toFixed(2));
+        z = Number((Math.sin(angle) * 2.5).toFixed(2));
+        break;
+      }
+    }
+
+    placed.push({ id, type, label, x, z, color });
+  }
+
+  return placed;
+};
+
+/**
+ * Normalizes a 3D Isometric Diorama storyboard response (`worldEntities`, `paths`, and per-scene `dioramaPlan`).
+ * @param {object} params
+ * @returns {{ worldMap: { worldEntities: Array, paths: Array }, scenes: Array<object> }}
+ */
+export const normalizeIsometricStoryboard = ({
+  rawScenes = [],
+  worldEntities: rawEntities = [],
+  paths: rawPaths = [],
+  durationSeconds = 45,
+}) => {
+  const worldEntities = normalizeWorldEntities(rawEntities);
+  const entityIds = new Set(worldEntities.map((e) => e.id));
+
+  let paths = Array.isArray(rawPaths)
+    ? rawPaths
+        .filter((p) => entityIds.has(p?.fromId) && entityIds.has(p?.toId) && p.fromId !== p.toId)
+        .slice(0, 10)
+        .map((p, idx) => ({
+          fromId: p.fromId,
+          toId: p.toId,
+          color: /^#[0-9A-Fa-f]{6}$/.test(String(p.color || ''))
+            ? p.color
+            : DEFAULT_ISO_COLORS[idx % DEFAULT_ISO_COLORS.length],
+        }))
+    : [];
+
+  if (paths.length === 0 && worldEntities.length >= 2) {
+    paths = worldEntities.slice(0, -1).map((ent, idx) => ({
+      fromId: ent.id,
+      toId: worldEntities[idx + 1].id,
+      color: ent.color || '#38BDF8',
+    }));
+  }
+
+  const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
+  const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
+  const count = Math.max(1, capped.length);
+
+  const scenes = capped.map((scene, idx) => {
+    const narration = String(scene.narration || '').trim();
+    const ttsText = String(scene.ttsText || narration).trim();
+    const rawPlan = scene.dioramaPlan || {};
+    const fallbackEntity = worldEntities[idx % worldEntities.length];
+
+    const focusEntityId = entityIds.has(rawPlan.focusEntityId)
+      ? rawPlan.focusEntityId
+      : fallbackEntity.id;
+
+    const cameraZoom = Number(
+      Math.max(1.0, Math.min(1.45, Number(rawPlan.cameraZoom) || (idx === 0 ? 1.05 : 1.2))).toFixed(2)
+    );
+
+    const actionType = VALID_ACTION_TYPES.includes(rawPlan.actionType)
+      ? rawPlan.actionType
+      : idx === 0
+        ? 'radar_pulse'
+        : paths.length > 0
+          ? 'move_packet'
+          : 'highlight_entity';
+
+    const fallbackPath = paths.find((p) => p.toId === focusEntityId || p.fromId === focusEntityId) || paths[0];
+    const rawData = rawPlan.actionData || {};
+    const actionData = {
+      fromId: entityIds.has(rawData.fromId) ? rawData.fromId : fallbackPath?.fromId || worldEntities[0].id,
+      toId: entityIds.has(rawData.toId) ? rawData.toId : fallbackPath?.toId || focusEntityId,
+      fillRatio:
+        rawData.fillRatio !== undefined && Number.isFinite(Number(rawData.fillRatio))
+          ? Math.max(0, Math.min(1, Number(rawData.fillRatio)))
+          : actionType === 'fill_bucket'
+            ? 0.85
+            : 0.25,
+      radius:
+        rawData.radius !== undefined && Number.isFinite(Number(rawData.radius))
+          ? Math.max(1, Math.min(4, Number(rawData.radius)))
+          : 2.5,
+      badgeText: String(rawData.badgeText || rawPlan.actionLabel || '').trim().slice(0, 32),
+    };
+
+    const rawHud = rawPlan.hudCard || {};
+    const rawMetrics = Array.isArray(rawHud.metrics)
+      ? rawHud.metrics
+      : Array.isArray(rawPlan.hudRows)
+        ? rawPlan.hudRows
+        : [];
+    const metrics = rawMetrics
+      .slice(0, 3)
+      .map(normalizeMetricItem)
+      .filter((m) => m.value || m.label);
+
+    const pillTag = String(rawHud.pillTag || rawPlan.hudBadge || `STAGE ${String(idx + 1).padStart(2, '0')}`)
+      .trim()
+      .toUpperCase()
+      .slice(0, 32);
+
+    const fallbackTitle = narration.split(/\s+/).filter(Boolean).slice(0, 6).join(' ');
+    const hudTitle = String(rawHud.title || rawPlan.hudTitle || fallbackTitle).trim().slice(0, 80);
+
+    const statusBarText = String(rawPlan.statusBarText || actionData.badgeText || hudTitle)
+      .trim()
+      .slice(0, 100);
+
+    return {
+      index: idx + 1,
+      narration,
+      ttsText,
+      targetSeconds: Math.min(
+        20,
+        Math.max(4, Math.round(Number(scene.targetSeconds) || durationSeconds / count))
+      ),
+      dioramaPlan: {
+        focusEntityId,
+        cameraZoom,
+        actionType,
+        actionLabel: String(rawPlan.actionLabel || actionData.badgeText || '').trim(),
+        actionData,
+        hudCard: {
+          pillTag,
+          title: hudTitle,
+          metrics:
+            metrics.length > 0
+              ? metrics
+              : [{ label: 'FOCUS', value: fallbackEntity.label, status: 'info' }],
+        },
+        statusBarText,
+      },
+    };
+  });
+
+  return {
+    worldMap: { worldEntities, paths },
+    scenes,
+  };
 };

@@ -2,6 +2,8 @@ import { ApiResponse } from '../../core/utils/apiResponse.js';
 import { extractGeminiKey } from '../jobs/jobs.utils.js';
 import { AiReelsService } from './aiReels.service.js';
 import {
+  AI_REELS_MODES,
+  DIORAMA_ENVIRONMENTS,
   VOICE_PRESETS,
   VOICE_STYLE_OPTIONS,
   VISUAL_STYLES,
@@ -13,17 +15,34 @@ import {
  */
 export class AiReelsController {
   /**
-   * Returns available voices (Gemini Studio + Edge fallback pairs), delivery tones, and Remotion themes.
+   * Returns available voices (Gemini Studio + Edge fallback pairs), delivery tones, 2D Remotion themes, and 3D diorama environments.
    * @param {import('express').Request} req
    * @param {import('express').Response} res
    */
   static async getPresets(req, res) {
     return ApiResponse.success(res, 'AI Reels presets retrieved', {
+      modes: [
+        {
+          id: AI_REELS_MODES.TECH_EXPLAINER,
+          label: '2D Card Explainer',
+          subtitle: 'Stacked UI cards, flowcharts & tables · Fast render',
+        },
+        {
+          id: AI_REELS_MODES.ISOMETRIC_3D,
+          label: '3D Isometric Diorama',
+          badge: 'NEW · 3D WORLD',
+          subtitle: 'Low-poly 3D stage, moving packets/buckets & floating HUD',
+        },
+      ],
       voices: VOICE_PRESETS,
       voiceStyles: VOICE_STYLE_OPTIONS,
       styles: Object.entries(VISUAL_STYLES).map(([id, theme]) => ({
         id,
         ...theme,
+      })),
+      dioramaEnvironments: Object.entries(DIORAMA_ENVIRONMENTS).map(([id, envConfig]) => ({
+        id,
+        ...envConfig,
       })),
     });
   }

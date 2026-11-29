@@ -28,3 +28,25 @@ export const getSceneDurationFrames = (scene, idx, totalScenes, fps = 30) => {
   const isLast = idx === totalScenes - 1;
   return baseFrames + (isLast ? 10 : 0);
 };
+
+/**
+ * Shared Remotion `calculateMetadata` builder calculating composition length from audio durations.
+ * @param {Array<object>} fallbackScenes
+ * @param {number} [fps=30]
+ * @returns {function}
+ */
+export const createMetadataCalculator = (fallbackScenes, fps = 30) => ({ props }) => {
+  const scenes =
+    Array.isArray(props.scenes) && props.scenes.length > 0 ? props.scenes : fallbackScenes;
+  const totalFrames = scenes.reduce(
+    (sum, scene, idx) => sum + getSceneDurationFrames(scene, idx, scenes.length, fps),
+    0
+  );
+
+  return {
+    durationInFrames: Math.max(60, totalFrames),
+    fps,
+    width: 1080,
+    height: 1920,
+  };
+};

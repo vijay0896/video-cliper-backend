@@ -1,7 +1,7 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { ExplainerVideo } from './ExplainerVideo.jsx';
-import { getSceneDurationFrames } from './stagger.js';
+import { createMetadataCalculator } from './stagger.js';
 
 const FPS = 30;
 
@@ -67,20 +67,7 @@ export const RemotionRoot = () => {
       width={1080}
       height={1920}
       defaultProps={DEFAULT_PROPS}
-      calculateMetadata={({ props }) => {
-        const scenes = Array.isArray(props.scenes) && props.scenes.length > 0 ? props.scenes : DEFAULT_PROPS.scenes;
-        const totalFrames = scenes.reduce(
-          (sum, scene, idx) => sum + getSceneDurationFrames(scene, idx, scenes.length, FPS),
-          0
-        );
-
-        return {
-          durationInFrames: Math.max(60, totalFrames),
-          fps: FPS,
-          width: 1080,
-          height: 1920,
-        };
-      }}
+      calculateMetadata={createMetadataCalculator(DEFAULT_PROPS.scenes, FPS)}
     />
   );
 };

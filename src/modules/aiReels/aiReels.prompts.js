@@ -1,5 +1,8 @@
 import {
+  DIORAMA_ENVIRONMENTS,
   TECH_ICON_NAMES,
+  VALID_ACTION_TYPES,
+  VALID_ENTITY_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
   VISUAL_STYLES,
@@ -93,6 +96,34 @@ Write a ${durationSeconds}-second vertical Reel script explaining: "${topic}".
 };
 
 /**
+ * Shared mixed-script TTS + 1:1 caption parity instructions across 2D and 3D storyboards.
+ * @param {'hinglish'|'hindi'|'english'} language
+ * @returns {string}
+ */
+const buildParityRule = (language = 'hinglish') =>
+  language === 'english'
+    ? `AUDIO-CAPTION PARITY (CRITICAL):
+Every scene MUST output BOTH "narration" and "ttsText" with the EXACT SAME spoken English sentence word-for-word in the exact same order.`
+    : `MIXED-SCRIPT TTS & 1:1 HINGLISH PARITY (NON-NEGOTIABLE):
+Every scene object MUST contain BOTH:
+1. "narration": 100% matching Roman ${language === 'hindi' ? 'Hinglish/Hindi' : 'Hinglish'} shown word-for-word in on-screen WordCaptions.
+2. "ttsText": Exact SAME sentence word-for-word in the exact same order, formatted in MIXED SCRIPT for natural Indian TTS delivery:
+   - Write Hindi grammar/connector words in Devanagari ("का", "एक", "की तरह", "पैसे", "कैसे", "अगर", "तो", "लेकिन", "है", "हैं", "होता").
+   - PRESERVE ENGLISH TECH NOUNS CLEANLY (NO BROKEN TRANSLITERATION): Keep common English tech words, states, and acronyms intact in clean English letters OR crisp unified phonetic Devanagari — for example: "timer", "system", "Switch", "Hold", "Pending", "Failed", "Handshake", "NPCI", "HSM", "Server", "Ledger", "GPay", "Reconciliation".
+     * Good: "Auto-refund timer" (or "ऑटो-रिफंड टाइमर"), "Handshake", "Pending state", "Failed transaction".
+     * NEVER split an English word into wrong Hindi pieces (e.g., NEVER split "timer" into "time aur" / "टाइम और")!
+   - Example 1:
+     "narration": "NPCI ka Switch ek Air Traffic Controller ki tarah kaam karta hai."
+     "ttsText": "NPCI का Switch एक Air Traffic Controller की तरह काम करता है."
+   - Example 2:
+     "narration": "Tumhara PIN seedha SBI ke digital vault, yani HSM mein verify hota hai."
+     "ttsText": "तुम्हारा PIN सीधा SBI के digital vault, यानी HSM में verify होता है."
+   - Example 3:
+     "narration": "24 ghante baad auto-refund timer trigger hote hi Pending paisa wapas aata hai."
+     "ttsText": "24 घंटे बाद auto-refund timer trigger होते ही Pending पैसा वापस आता है."
+   - NEVER translate "narration" into pure English when the audio is Hinglish/Hindi, and NEVER omit words between "narration" and "ttsText"!`;
+
+/**
  * Builds a strict JSON storyboard planner prompt enforcing:
  * - 4-8 scenes adapting naturally to the user's script without invented ending scenes
  * - Strict script-boundary stop rule (never pad extra recap/CTA scenes past the last sentence)
@@ -117,29 +148,7 @@ export const buildStoryboardPrompt = ({
   const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.dark_tech;
   const targetScenes = resolveTargetSceneCount(durationSeconds, sceneCount, script);
   const avgSec = Math.max(5, Math.min(12, Math.round(durationSeconds / targetScenes)));
-
-  const parityRule =
-    language === 'english'
-      ? `AUDIO-CAPTION PARITY (CRITICAL):
-Every scene MUST output BOTH "narration" and "ttsText" with the EXACT SAME spoken English sentence word-for-word in the exact same order.`
-      : `MIXED-SCRIPT TTS & 1:1 HINGLISH PARITY (NON-NEGOTIABLE):
-Every scene object MUST contain BOTH:
-1. "narration": 100% matching Roman ${language === 'hindi' ? 'Hinglish/Hindi' : 'Hinglish'} shown word-for-word in on-screen WordCaptions.
-2. "ttsText": Exact SAME sentence word-for-word in the exact same order, formatted in MIXED SCRIPT for natural Indian TTS delivery:
-   - Write Hindi grammar/connector words in Devanagari ("का", "एक", "की तरह", "पैसे", "कैसे", "अगर", "तो", "लेकिन", "है", "हैं", "होता").
-   - PRESERVE ENGLISH TECH NOUNS CLEANLY (NO BROKEN TRANSLITERATION): Keep common English tech words, states, and acronyms intact in clean English letters OR crisp unified phonetic Devanagari — for example: "timer", "system", "Switch", "Hold", "Pending", "Failed", "Handshake", "NPCI", "HSM", "Server", "Ledger", "GPay", "Reconciliation".
-     * Good: "Auto-refund timer" (or "ऑटो-रिफंड टाइमर"), "Handshake", "Pending state", "Failed transaction".
-     * NEVER split an English word into wrong Hindi pieces (e.g., NEVER split "timer" into "time aur" / "टाइम और")!
-   - Example 1:
-     "narration": "NPCI ka Switch ek Air Traffic Controller ki tarah kaam karta hai."
-     "ttsText": "NPCI का Switch एक Air Traffic Controller की तरह काम करता है."
-   - Example 2:
-     "narration": "Tumhara PIN seedha SBI ke digital vault, yani HSM mein verify hota hai."
-     "ttsText": "तुम्हारा PIN सीधा SBI के digital vault, यानी HSM में verify होता है."
-   - Example 3:
-     "narration": "24 ghante baad auto-refund timer trigger hote hi Pending paisa wapas aata hai."
-     "ttsText": "24 घंटे बाद auto-refund timer trigger होते ही Pending पैसा वापस आता है."
-   - NEVER translate "narration" into pure English when the audio is Hinglish/Hindi, and NEVER omit words between "narration" and "ttsText"!`;
+  const parityRule = buildParityRule(language);
 
   return `You are a creative technical director & systems educator designing a 9:16 animated explainer reel in Remotion (${theme.label} theme).
 Map the input script naturally into ~${targetScenes} clean scenes (typically 4 to 8 scenes matching paragraph/sentence flow, ~${avgSec}s each, without inventing padding slides).
@@ -213,6 +222,115 @@ STRICT JSON OUTPUT RULES:
           { "title": "ravi@okaxis -> ₹20 Scan", "subtitle": "Simple tap over flaky mobile 4G", "badge": "USER", "accent": "cyan", "icon": "mobile" },
           { "title": "NPCI Air Traffic Control", "subtitle": "Syncs SBI & HDFC ledgers atomically", "badge": "SYNC", "accent": "amber", "icon": "globe" }
         ]
+      }
+    }
+  ]
+}`;
+};
+
+/**
+ * Builds a 3D Isometric Diorama storyboard prompt when `mode === 'isometric_3d'`.
+ * Designs one persistent low-poly 3D World Map (`worldEntities` + `paths`) and scene-by-scene camera/action plans.
+ *
+ * @param {object} params
+ * @param {string} params.script
+ * @param {number} [params.durationSeconds=45]
+ * @param {string} [params.dioramaEnvironment='midnight_city']
+ * @param {'hinglish'|'hindi'|'english'} [params.language='hinglish']
+ * @param {number} [params.sceneCount]
+ * @returns {string}
+ */
+export const buildIsometricStoryboardPrompt = ({
+  script,
+  durationSeconds = 45,
+  dioramaEnvironment = 'midnight_city',
+  language = 'hinglish',
+  sceneCount,
+}) => {
+  const envTheme = DIORAMA_ENVIRONMENTS[dioramaEnvironment] || DIORAMA_ENVIRONMENTS.midnight_city;
+  const targetScenes = Math.max(5, Math.min(8, resolveTargetSceneCount(durationSeconds, sceneCount, script)));
+  const avgSec = Math.max(5, Math.min(12, Math.round(durationSeconds / targetScenes)));
+  const parityRule = buildParityRule(language);
+
+  return `You are a creative 3D technical director & systems educator designing a 9:16 **3D Isometric Diorama Explainer Reel** in Remotion + Three.js (${envTheme.label} stage).
+Map the input script naturally into 5 to 8 engaging scenes (aim for ${targetScenes} scenes, ~${avgSec}s each, total ~${durationSeconds}s).
+
+INPUT SCRIPT:
+"""
+${script}
+"""
+
+STRICT SCRIPT-BOUNDARY & VERBATIM PRESERVATION RULE (CRITICAL):
+- Map ONLY the sentences actually present in INPUT SCRIPT across your scenes in chronological order.
+- NEVER drop, omit, paraphrase, summarize, or rewrite ANY words from INPUT SCRIPT — concatenating all scenes' "narration" fields must reproduce EVERY SINGLE WORD of INPUT SCRIPT verbatim.
+- EVERY scene split MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER slice mid-sentence.
+- STOP IMMEDIATELY once the final sentence of INPUT SCRIPT is assigned — never invent extra ending/recap slides.
+
+${parityRule}
+
+3D WORLD MAP DESIGN RULES ("worldEntities" + "paths"):
+- Design ONE cohesive 3D miniature stage centered around (x: 0, z: 0):
+  * "worldEntities": 4 to 6 positioned low-poly props on the diorama board:
+    - "id": short snake_case id (e.g., "user_app", "api_gateway", "token_bucket", "sbi_vault", "merchant_house")
+    - "type": strictly one of ${JSON.stringify(VALID_ENTITY_TYPES)}
+    - "label": short 1-3 word crisp label (e.g., "Ravi App", "Rate Limiter", "Token Bucket", "Core DB")
+    - "x": float in [-4.0 .. 4.0], "z": float in [-4.0 .. 4.0] — keep at least 2.2 units distance between any two entities so props never overlap!
+    - "color": vibrant accent hex matching ${envTheme.label} (e.g., "${envTheme.accentPrimary}", "${envTheme.accentSecondary}", "#10B981", "#A855F7", "#F59E0B")
+  * "paths": 3 to 7 directed spline connections { "fromId": "...", "toId": "...", "color": "#38BDF8" } connecting entities seamlessly.
+
+PER-SCENE 3D CAMERA, ANIMATION & HUD RULES ("dioramaPlan"):
+For every scene (strictly matching action props & animations):
+- "focusEntityId": id from "worldEntities" that the isometric camera smoothly pans and zooms toward.
+- "cameraZoom": float from 1.0 (wide stage overview) to 1.45 (close-up on bottleneck/action).
+- "actionType": strictly one of ${JSON.stringify(VALID_ACTION_TYPES)}:
+  * "move_packet": animates a glowing packet or moving rider along the spline path from actionData.fromId -> actionData.toId
+  * "fill_bucket" / "drain_bucket": fills or drains glowing gold tokens inside a "bucket" entity (use actionData.fillRatio 0.0..1.0)
+  * "gate_open" / "gate_block": opens (green) or slams shut (red) a barrier boom-gate on a gateway/server (actionData.badgeText: e.g. "200 OK" or "429 BLOCKED")
+  * "radar_pulse": emits expanding sonar/radar rings around focusEntityId (actionData.radius: 1.5..3.5)
+  * "highlight_entity": spotlights focusEntityId with glowing base halo
+- "actionData": object supporting { "fromId", "toId", "fillRatio", "radius", "badgeText" }
+- "hudCard": floating dark glassmorphic overlay card shown in upper-mid frame (never blocking center 3D stage):
+  * "pillTag": 1-3 UPPERCASE words (e.g. "TRAFFIC SPIKE", "GATEWAY CHECK", "FAILURE RECOVERY")
+  * "title": sharp 3-6 word engineering headline
+  * "metrics": 1 to 3 crisp status chips, each either string ("LATENCY: 12ms") or { "label": "STATE", "value": "429 BLOCKED", "status": "danger" | "ok" | "warn" | "info" }
+- "statusBarText": short 4-7 word bottom-left engineering takeaway pill.
+
+Output STRICTLY valid JSON ONLY (zero markdown code fences or prose):
+
+{
+  "title": "Short 3D technical title",
+  "hookText": "Sharp curiosity hook",
+  "worldEntities": [
+    { "id": "user_app", "type": "user", "label": "Ravi Client", "x": -3.2, "z": 2.4, "color": "${envTheme.accentSecondary}" },
+    { "id": "api_gateway", "type": "gateway", "label": "API Gateway", "x": -0.2, "z": 0.4, "color": "${envTheme.accentPrimary}" },
+    { "id": "token_bucket", "type": "bucket", "label": "Rate Bucket", "x": 2.6, "z": -1.2, "color": "#F59E0B" },
+    { "id": "core_server", "type": "server", "label": "Core Service", "x": 3.0, "z": 2.2, "color": "#10B981" }
+  ],
+  "paths": [
+    { "fromId": "user_app", "toId": "api_gateway", "color": "${envTheme.accentSecondary}" },
+    { "fromId": "api_gateway", "toId": "token_bucket", "color": "#F59E0B" },
+    { "fromId": "api_gateway", "toId": "core_server", "color": "#10B981" }
+  ],
+  "scenes": [
+    {
+      "index": 1,
+      "narration": "Sample sentence matching exact input script words.",
+      "ttsText": "Sample sentence mixed Devanagari और English शब्दों में.",
+      "targetSeconds": ${avgSec},
+      "dioramaPlan": {
+        "focusEntityId": "api_gateway",
+        "cameraZoom": 1.15,
+        "actionType": "move_packet",
+        "actionData": { "fromId": "user_app", "toId": "api_gateway", "badgeText": "REQ IN" },
+        "hudCard": {
+          "pillTag": "THE CHALLENGE",
+          "title": "10K Requests Per Second",
+          "metrics": [
+            { "label": "RATE", "value": "10,000 RPS", "status": "warn" },
+            { "label": "TARGET", "value": "Gateway Gate", "status": "info" }
+          ]
+        },
+        "statusBarText": "Requests queue before reaching core workers"
       }
     }
   ]
