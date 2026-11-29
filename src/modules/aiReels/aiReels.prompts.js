@@ -136,6 +136,11 @@ INPUT SCRIPT:
 ${script}
 """
 
+VERBATIM SCRIPT PRESERVATION & CLEAN SENTENCE BOUNDARIES (CRITICAL):
+- NEVER drop, omit, paraphrase, summarize, or rewrite ANY words from the INPUT SCRIPT when distributing it across scenes!
+- Concatenating all scenes' "narration" fields in order MUST reproduce EVERY SINGLE WORD of the INPUT SCRIPT intact (and every scene's "ttsText" must match its "narration" 1:1 word-for-word).
+- EVERY scene split/boundary MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER slice mid-sentence across two scenes!
+
 ${parityRule}
 
 VISUAL STORYTELLING & ANALOGY RULES:

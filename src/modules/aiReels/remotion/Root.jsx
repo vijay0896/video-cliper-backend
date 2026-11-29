@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { ExplainerVideo } from './ExplainerVideo.jsx';
+import { getSceneDurationFrames } from './stagger.js';
 
 const FPS = 30;
 
@@ -68,10 +69,10 @@ export const RemotionRoot = () => {
       defaultProps={DEFAULT_PROPS}
       calculateMetadata={({ props }) => {
         const scenes = Array.isArray(props.scenes) && props.scenes.length > 0 ? props.scenes : DEFAULT_PROPS.scenes;
-        const totalFrames = scenes.reduce((sum, scene) => {
-          const sec = Math.max(1.5, Number(scene.durationSec) || 5);
-          return sum + Math.max(30, Math.round(sec * FPS));
-        }, 0);
+        const totalFrames = scenes.reduce(
+          (sum, scene, idx) => sum + getSceneDurationFrames(scene, idx, scenes.length, FPS),
+          0
+        );
 
         return {
           durationInFrames: Math.max(60, totalFrames),

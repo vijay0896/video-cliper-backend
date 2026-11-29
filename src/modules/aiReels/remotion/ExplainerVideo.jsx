@@ -10,7 +10,7 @@ import {
 } from 'remotion';
 import { ProgressBar } from './components/ProgressBar.jsx';
 import { WordCaptions } from './components/WordCaptions.jsx';
-import { getCardStaggerFrame } from './stagger.js';
+import { getCardStaggerFrame, getSceneDurationFrames } from './stagger.js';
 import { HookScene } from './scenes/HookScene.jsx';
 import { ArchitectureFlowScene } from './scenes/ArchitectureFlowScene.jsx';
 import { LayerStackScene } from './scenes/LayerStackScene.jsx';
@@ -268,8 +268,8 @@ export const ExplainerVideo = ({
 
   const timeline = useMemo(() => {
     let cursor = 0;
-    return scenes.map((scene) => {
-      const durationFrames = Math.max(30, Math.round((Number(scene.durationSec) || 5) * fps));
+    return scenes.map((scene, idx) => {
+      const durationFrames = getSceneDurationFrames(scene, idx, scenes.length, fps);
       const item = { scene, startFrame: cursor, durationFrames };
       cursor += durationFrames;
       return item;

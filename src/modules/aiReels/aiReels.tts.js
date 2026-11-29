@@ -21,10 +21,10 @@ const EDGE_TRUSTED_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 const EDGE_GEC_VERSION = '1-143.0.3650.75';
 
 const CLOSE_MIC_MASTER_FILTER =
-  'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB:stop_periods=-1:stop_duration=0.16:stop_threshold=-42dB,highpass=f=80,equalizer=f=160:t=q:w=1.2:g=3,equalizer=f=3500:t=q:w=1.5:g=2.5,acompressor=threshold=-18dB:ratio=3:attack=5:release=60,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.35';
+  'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB:stop_periods=-1:stop_duration=0.16:stop_threshold=-42dB,highpass=f=80,equalizer=f=160:t=q:w=1.2:g=3,equalizer=f=3500:t=q:w=1.5:g=2.5,acompressor=threshold=-18dB:ratio=3:attack=5:release=60,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.45';
 
 const FALLBACK_MASTER_FILTER =
-  'highpass=f=80,equalizer=f=160:t=q:w=1.2:g=3,equalizer=f=3500:t=q:w=1.5:g=2.5,acompressor=threshold=-18dB:ratio=3:attack=5:release=60,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.35';
+  'highpass=f=80,equalizer=f=160:t=q:w=1.2:g=3,equalizer=f=3500:t=q:w=1.5:g=2.5,acompressor=threshold=-18dB:ratio=3:attack=5:release=60,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.45';
 
 const findPreset = (voiceName) =>
   VOICE_PRESETS.find((v) => v.id === voiceName || v.edgeFallback === voiceName) ||
@@ -500,12 +500,11 @@ const synthesizeGeminiBatchScenes = async (
       const clipDur = Math.max(0.5, endSec - startSec);
       const rawSlicePath = path.join(workDir, `raw_tts_${i + 1}.wav`);
 
-      await execa('ffmpeg', [
+      const sliceArgs = [
         '-y',
         '-ss',
         startSec.toFixed(3),
-        '-t',
-        clipDur.toFixed(3),
+        ...(i < scenes.length - 1 ? ['-t', clipDur.toFixed(3)] : []),
         '-i',
         masterWavPath,
         '-ar',
@@ -513,7 +512,9 @@ const synthesizeGeminiBatchScenes = async (
         '-ac',
         '1',
         rawSlicePath,
-      ]);
+      ];
+
+      await execa('ffmpeg', sliceArgs);
       rawFiles.push(rawSlicePath);
     }
 
@@ -578,8 +579,8 @@ const alignNarrationWordTimings = (narrationText, boundaries, durationSec) => {
 
   if (words.length === 0) return [];
 
-  // Keep spoken word highlights inside the active speech span before the 0.35s trailing audio pad
-  const activeWindowSec = Math.max(0.5, durationSec - 0.42);
+  // Keep spoken word highlights inside the active speech span before the 0.45s trailing audio pad
+  const activeWindowSec = Math.max(0.5, durationSec - 0.5);
 
   if (Array.isArray(boundaries) && boundaries.length >= Math.max(2, Math.floor(words.length * 0.45))) {
     const firstOffset = boundaries[0].offsetSec;

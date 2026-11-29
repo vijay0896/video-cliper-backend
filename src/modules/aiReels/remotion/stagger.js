@@ -12,3 +12,19 @@ export const getCardStaggerFrame = (index, totalCount, sceneFrames = 180) => {
   const denominator = Math.max(1, totalCount);
   return Math.round((index / denominator) * revealWindow);
 };
+
+/**
+ * Converts a scene's audio duration into Remotion frames using Math.ceil
+ * plus a +10 frame tail buffer on the final scene so final syllables never clip.
+ * @param {object} scene
+ * @param {number} idx
+ * @param {number} totalScenes
+ * @param {number} [fps=30]
+ * @returns {number}
+ */
+export const getSceneDurationFrames = (scene, idx, totalScenes, fps = 30) => {
+  const sec = Math.max(1.5, Number(scene?.durationSec) || 5);
+  const baseFrames = Math.max(30, Math.ceil(sec * fps));
+  const isLast = idx === totalScenes - 1;
+  return baseFrames + (isLast ? 10 : 0);
+};
