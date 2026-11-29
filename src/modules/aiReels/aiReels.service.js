@@ -38,7 +38,7 @@ export class AiReelsService {
    * @returns {Promise<{ script: string, durationSeconds: number, language: string, tone: string }>}
    */
   static async generateScript(
-    { topic, durationSeconds = 45, language = 'hinglish', tone = 'energetic' },
+    { topic, durationSeconds = 45, language = 'hinglish', tone = 'founder_explainer' },
     customApiKey
   ) {
     const { ai } = createAiReelsClients(customApiKey);
@@ -65,11 +65,11 @@ export class AiReelsService {
    * @returns {Promise<{ title: string, hookText: string, scenes: Array<object> }>}
    */
   static async createStoryboard(
-    { script, durationSeconds = 45, visualStyle = 'dark_tech' },
+    { script, durationSeconds = 45, visualStyle = 'dark_tech', language = 'hinglish' },
     customApiKey
   ) {
     const { ai } = createAiReelsClients(customApiKey);
-    const prompt = buildStoryboardPrompt({ script, durationSeconds, visualStyle });
+    const prompt = buildStoryboardPrompt({ script, durationSeconds, visualStyle, language });
 
     const raw = await executeWithModelFallback(
       ai,
@@ -196,6 +196,7 @@ export class AiReelsService {
       title: providedTitle,
       hookText: providedHook,
       durationSeconds = 45,
+      language = 'hinglish',
       mode = AI_REELS_MODES.TECH_EXPLAINER,
       visualStyle = 'dark_tech',
       voiceName = 'Charon',
@@ -219,7 +220,7 @@ export class AiReelsService {
       } else {
         this.addLog(jobId, 'Planning scenes & animated diagrams with Gemini...');
         const planned = await this.createStoryboard(
-          { script, durationSeconds, visualStyle },
+          { script, durationSeconds, visualStyle, language },
           customApiKey
         );
         scenes = planned.scenes;

@@ -22,8 +22,8 @@ export const ProgressBar = ({
       style={{
         position: 'absolute',
         top: 64,
-        left: 56,
-        right: 56,
+        left: 60,
+        right: 60,
         display: 'flex',
         flexDirection: 'column',
         gap: 12,

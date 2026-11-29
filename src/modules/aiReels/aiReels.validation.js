@@ -47,18 +47,18 @@ export const motionPlanSchema = z.object({
   headline: z.string().trim().min(1).max(120),
   takeaway: z.string().trim().max(140).optional().default(''),
   connectorLabel: z.string().trim().max(40).optional().default(''),
-  items: z.array(motionItemSchema).min(2).max(5).optional(),
+  items: z.array(motionItemSchema).min(1).max(5).optional(),
   problemItems: z.array(motionItemSchema).min(1).max(4).optional(),
   solutionItems: z.array(motionItemSchema).min(1).max(4).optional(),
 }).refine(
   (plan) =>
-    (Array.isArray(plan.items) && plan.items.length >= 2) ||
+    (Array.isArray(plan.items) && plan.items.length >= 1) ||
     (Array.isArray(plan.problemItems) &&
       plan.problemItems.length >= 1 &&
       Array.isArray(plan.solutionItems) &&
       plan.solutionItems.length >= 1),
   {
-    message: 'Motion plan requires at least 2 items or problemItems + solutionItems',
+    message: 'Motion plan requires at least 1 item or problemItems + solutionItems',
     path: ['items'],
   }
 );
@@ -74,6 +74,7 @@ export const sceneSchema = z.object({
 export const generateStoryboardSchema = z.object({
   script: z.string().trim().min(15, 'Script must be at least 15 characters').max(15000),
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
+  language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   visualStyle: z.enum(visualStyleKeys).default('dark_tech'),
   geminiApiKey: optionalString,
 });
@@ -82,8 +83,9 @@ export const generateReelSchema = z.object({
   script: optionalString,
   title: optionalString,
   hookText: optionalString,
-  scenes: z.array(sceneSchema).min(1).max(16).optional(),
+  scenes: z.array(sceneSchema).min(1).max(12).optional(),
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
+  language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   mode: z.enum([AI_REELS_MODES.TECH_EXPLAINER]).default(AI_REELS_MODES.TECH_EXPLAINER),
   visualStyle: z.enum(visualStyleKeys).default('dark_tech'),
   voiceName: z.string().trim().default('Charon'),

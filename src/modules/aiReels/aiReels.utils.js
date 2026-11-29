@@ -10,11 +10,13 @@ import {
 
 /**
  * @file aiReels.utils.js
- * @description Lightweight Gemini text client factory and storyboard normalization helpers for Free-Tier Tech Explainer Reels.
+ * @description Gemini client factory and contextual Remotion storyboard normalizer (zero hardcoded dummy leak).
  */
 
 const ACCENT_CYCLE = ['cyan', 'amber', 'emerald', 'violet'];
-const ICON_CYCLE = ['laptop', 'server', 'database', 'shield', 'rocket', 'cpu'];
+const ICON_CYCLE = ['mobile', 'server', 'database', 'shield', 'cpu', 'rocket'];
+const BANNED_PILL_TAGS = new Set(['FINIS', 'THE END', 'OUTRO', 'END', 'CONCLUSION', 'DONE']);
+const DUMMY_ITEM_RE = /^(client request|https payload sent)$/i;
 
 /**
  * Creates both v1 (text) and v1beta (Gemini TTS Interactions) GoogleGenAI clients.
@@ -24,7 +26,11 @@ const ICON_CYCLE = ['laptop', 'server', 'database', 'shield', 'rocket', 'cpu'];
 export const createAiReelsClients = (customApiKey) => {
   const apiKey = customApiKey || env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new AppError('Google Gemini API Key is required for AI Reels generation', 400, 'GEMINI_KEY_MISSING');
+    throw new AppError(
+      'Google Gemini API Key is required for AI Reels generation',
+      400,
+      'GEMINI_KEY_MISSING'
+    );
   }
   return {
     ai: new GoogleGenAI({ apiKey }),
@@ -38,13 +44,14 @@ export const createAiReelsClients = (customApiKey) => {
 
 /**
  * Normalizes an individual motion node item into a valid, safe visual card item.
+ * Filters out legacy dummy filler items so empty slots fall back strictly to scene context.
  * @param {object} [item]
  * @param {number} idx
  * @param {string} [forcedAccent]
  * @returns {{ title: string, subtitle: string, badge: string, accent: string, icon: string }}
  */
 const normalizeMotionItem = (item = {}, idx = 0, forcedAccent = null) => {
-  const title = String(item.title || item.label || `Step ${idx + 1}`).trim().slice(0, 60);
+  const title = String(item.title || item.label || `Stage ${idx + 1}`).trim().slice(0, 60);
   const subtitle = String(item.subtitle || item.sublabel || '').trim().slice(0, 90);
   const badge = String(item.badge || '').trim().slice(0, 28);
   const rawAccent = String(forcedAccent || item.accent || item.color || '').toLowerCase().trim();
@@ -61,7 +68,7 @@ const normalizeMotionItem = (item = {}, idx = 0, forcedAccent = null) => {
 };
 
 /**
- * Deduplicates items by case-insensitive normalized title to prevent repeated cards across split comparisons.
+ * Deduplicates items by case-insensitive normalized title and drops legacy placeholder items.
  * @param {Array<object>} list
  * @returns {Array<object>}
  */
@@ -69,15 +76,88 @@ const deduplicateItemsByTitle = (list = []) => {
   const seen = new Set();
   return list.filter((item) => {
     const key = String(item.title || '').toLowerCase().trim();
-    if (!key || seen.has(key)) return false;
+    if (!key || DUMMY_ITEM_RE.test(key) || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 };
 
 /**
+ * Derives clean contextual visual cards strictly from the scene's own headline, takeaway, and narration
+ * whenever Gemini omits items (never injects unrelated dummy cards like "Client Request" or "[EDGE]").
+ * @param {object} params
+ * @returns {Array<object>}
+ */
+const deriveContextualItems = ({ scene, headline, takeaway, sceneType, pillTag }) => {
+  const derived = [];
+
+  if (headline) {
+    derived.push(
+      normalizeMotionItem(
+        {
+          title: headline,
+          subtitle: takeaway || String(scene.narration || '').slice(0, 88),
+          badge: pillTag,
+          accent: sceneType === 'recap_list' ? 'emerald' : 'cyan',
+          icon: sceneType === 'recap_list' ? 'check' : 'cpu',
+        },
+        0
+      )
+    );
+  }
+
+  const clauses = String(scene.narration || '')
+    .split(/[.;!?—–]+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 8);
+
+  if (derived.length === 0 && clauses.length > 0) {
+    derived.push(
+      normalizeMotionItem(
+        {
+          title: clauses[0].slice(0, 56),
+          subtitle: clauses[1] ? clauses[1].slice(0, 88) : takeaway,
+          badge: pillTag,
+          accent: 'cyan',
+          icon: 'server',
+        },
+        0
+      )
+    );
+  } else if (takeaway && derived.length === 1 && takeaway.toLowerCase() !== headline.toLowerCase()) {
+    derived.push(
+      normalizeMotionItem(
+        {
+          title: takeaway.slice(0, 58),
+          subtitle: clauses[clauses.length - 1]?.slice(0, 88) || '',
+          badge: sceneType === 'recap_list' ? 'KEY' : 'FLOW',
+          accent: sceneType === 'recap_list' ? 'amber' : 'emerald',
+          icon: sceneType === 'recap_list' ? 'rocket' : 'check',
+        },
+        1
+      )
+    );
+  }
+
+  return derived.length > 0
+    ? derived
+    : [
+        normalizeMotionItem(
+          {
+            title: headline || DEFAULT_MOTION_PLAN.headline,
+            subtitle: takeaway || DEFAULT_MOTION_PLAN.takeaway,
+            badge: pillTag,
+            accent: 'cyan',
+            icon: 'cpu',
+          },
+          0
+        ),
+      ];
+};
+
+/**
  * Ensures every scene carries a complete, Remotion-ready `motionPlan` structure,
- * including non-overlapping `problemItems` and `solutionItems` on `comparison_split` scenes.
+ * preventing filler tags ("FINIS") and unrelated networking fallback items.
  * @param {object} scene
  * @param {number} sceneIndex
  * @param {number} totalScenes
@@ -98,12 +178,15 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
 
   const defaultPill =
     sceneType === 'hook_card'
-      ? 'HOOK'
+      ? 'REAL SCENARIO'
       : sceneType === 'recap_list'
-        ? 'KEY TAKEAWAYS'
-        : `STEP ${String(sceneIndex + 1).padStart(2, '0')}`;
+        ? 'INTERVIEW RECAP'
+        : sceneType === 'comparison_split'
+          ? 'THE BOTTLENECK'
+          : `STEP ${String(sceneIndex).padStart(2, '0')}`;
 
-  const pillTag = String(rawPlan.pillTag || defaultPill).trim().toUpperCase().slice(0, 32);
+  const rawPill = String(rawPlan.pillTag || defaultPill).trim().toUpperCase().slice(0, 32);
+  const pillTag = BANNED_PILL_TAGS.has(rawPill) ? defaultPill : rawPill;
 
   const fallbackHeadline = String(scene.narration || '')
     .split(/\s+/)
@@ -116,10 +199,21 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
     .slice(0, 120);
 
   const takeaway = String(rawPlan.takeaway || '').trim().slice(0, 140);
-  const connectorLabel = String(rawPlan.connectorLabel || 'FLOWS TO').trim().toUpperCase().slice(0, 32);
+  const connectorLabel = String(rawPlan.connectorLabel || 'ROUTES TO')
+    .trim()
+    .toUpperCase()
+    .slice(0, 32);
 
   const rawItems = Array.isArray(rawPlan.items) ? rawPlan.items : [];
-  let items = deduplicateItemsByTitle(rawItems.slice(0, 5).map((item, idx) => normalizeMotionItem(item, idx)));
+  let items = deduplicateItemsByTitle(
+    rawItems.slice(0, 5).map((item, idx) => {
+      const normalized = normalizeMotionItem(item, idx);
+      if (sceneType === 'recap_list') {
+        normalized.title = normalized.title.replace(/^\d+[\.)]\s*/, '');
+      }
+      return normalized;
+    })
+  );
 
   let problemItems;
   let solutionItems;
@@ -152,33 +246,28 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
       }
     }
 
-    if (!solutionItems.length) {
-      solutionItems = [
-        normalizeMotionItem(
-          { title: 'Scalable Architecture', subtitle: 'Handles spike with zero bottleneck', badge: 'FAST', icon: 'check' },
-          0,
-          'emerald'
-        ),
-      ];
-    }
     if (!problemItems.length) {
       problemItems = [
         normalizeMotionItem(
-          { title: 'Single Node Bottleneck', subtitle: 'Queue buildup & slow retries', badge: 'SLOW', icon: 'warning' },
+          { title: `${headline} Bottleneck`, subtitle: 'Unoptimized direct path', badge: 'SLOW', icon: 'warning' },
           0,
           'red'
         ),
       ];
     }
+    if (!solutionItems.length) {
+      solutionItems = [
+        normalizeMotionItem(
+          { title: takeaway || `${headline} Fix`, subtitle: 'Decoupled production path', badge: 'FAST', icon: 'check' },
+          0,
+          'emerald'
+        ),
+      ];
+    }
 
     items = [...problemItems, ...solutionItems].slice(0, 5);
-  }
-
-  if (items.length < 2) {
-    items = [
-      ...items,
-      ...DEFAULT_MOTION_PLAN.items.slice(0, 2 - items.length).map((item, i) => normalizeMotionItem(item, items.length + i)),
-    ];
+  } else if (items.length === 0) {
+    items = deriveContextualItems({ scene, headline, takeaway, sceneType, pillTag });
   }
 
   return {
@@ -193,24 +282,53 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
 };
 
 /**
+ * Merges adjacent middle scenes when an LLM overshoots the 8-scene cap so audio/captions remain complete
+ * while keeping pacing around 6-8 meaty scenes (~7-9s each) and preserving the final recap_list scene.
+ * @param {Array<object>} scenes
+ * @param {number} [maxScenes=8]
+ * @returns {Array<object>}
+ */
+const capStoryboardScenes = (scenes, maxScenes = 8) => {
+  const merged = scenes.map((s) => ({ ...s }));
+  while (merged.length > maxScenes && merged.length >= 3) {
+    // Prefer merging the second-to-last middle pair so hook (index 0) and recap (last) stay distinct
+    const mergeIdx = Math.max(1, merged.length - 3);
+    const current = merged[mergeIdx];
+    const next = merged[mergeIdx + 1];
+    merged[mergeIdx] = {
+      ...current,
+      narration: `${String(current.narration || '').trim()} ${String(next.narration || '').trim()}`.trim(),
+      ttsText: `${String(current.ttsText || current.narration || '').trim()} ${String(next.ttsText || next.narration || '').trim()}`.trim(),
+      targetSeconds: Math.min(20, (Number(current.targetSeconds) || 7) + (Number(next.targetSeconds) || 6)),
+    };
+    merged.splice(mergeIdx + 1, 1);
+  }
+  return merged;
+};
+
+/**
  * Normalizes an array of storyboard scenes (narration, phonetic ttsText, duration clamping, and motionPlan hydration).
+ * Caps scene list cleanly to max 8 scenes without dropping narration text.
  * @param {Array<object>} rawScenes
  * @param {number} [durationSeconds=45]
  * @returns {Array<object>}
  */
 export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) => {
-  const count = Math.max(1, rawScenes.length);
-  return rawScenes
-    .map((scene, idx) => {
-      const narration = String(scene.narration || '').trim();
-      const ttsText = String(scene.ttsText || narration).trim();
-      return {
-        index: idx + 1,
-        narration,
-        ttsText,
-        targetSeconds: Math.min(20, Math.max(3, Math.round(Number(scene.targetSeconds) || durationSeconds / count))),
-        motionPlan: normalizeMotionPlan(scene, idx, count),
-      };
-    })
-    .filter((s) => s.narration.length > 0);
+  const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
+  const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
+  const count = Math.max(1, capped.length);
+  return capped.map((scene, idx) => {
+    const narration = String(scene.narration || '').trim();
+    const ttsText = String(scene.ttsText || narration).trim();
+    return {
+      index: idx + 1,
+      narration,
+      ttsText,
+      targetSeconds: Math.min(
+        20,
+        Math.max(4, Math.round(Number(scene.targetSeconds) || durationSeconds / count))
+      ),
+      motionPlan: normalizeMotionPlan(scene, idx, count),
+    };
+  });
 };

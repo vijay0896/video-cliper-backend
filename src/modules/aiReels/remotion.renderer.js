@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { execa } from 'execa';
 import { bundle } from '@remotion/bundler';
 import { ensureBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { env } from '../../config/env.js';
@@ -10,7 +11,7 @@ import { AI_REELS_PROGRESS, VISUAL_STYLES } from './aiReels.constants.js';
 
 /**
  * @file remotion.renderer.js
- * @description Bundles the Remotion TechExplainer composition once in memory and renders 1080x1920 30fps MP4 videos.
+ * @description Bundles the Remotion TechExplainer composition once in memory, provisions default micro-SFX, and renders 1080x1920 30fps MP4 videos.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -18,17 +19,112 @@ const __dirname = path.dirname(__filename);
 const REMOTION_ENTRY = path.resolve(__dirname, 'remotion', 'index.js');
 const PUBLIC_AUDIO_DIR = path.resolve(__dirname, '..', '..', '..', 'public', 'audio');
 
+let pendingSfxPromise = null;
+
 /**
- * Resolves optional local HTTP URLs for ambient BGM and scene transition SFX if files exist in public/audio/.
+ * Ensures subtle tactile transition SFX files (`whoosh.mp3` & `pop.mp3`) exist inside `public/audio/`.
+ * If missing, synthesizes clean, soft bandpassed pink-noise swoosh and sine pluck via FFmpeg.
+ * @returns {Promise<{ whooshPath: string, popPath: string }>}
  */
-const resolveOptionalAudioAssets = () => {
+export const ensureDefaultSfxFiles = async () => {
+  const whooshPath = path.join(PUBLIC_AUDIO_DIR, 'whoosh.mp3');
+  const popPath = path.join(PUBLIC_AUDIO_DIR, 'pop.mp3');
+
+  const isHealthy = (filePath) => {
+    try {
+      return fs.existsSync(filePath) && fs.statSync(filePath).size > 256;
+    } catch {
+      return false;
+    }
+  };
+
+  if (isHealthy(whooshPath) && isHealthy(popPath)) {
+    return { whooshPath, popPath };
+  }
+
+  if (!pendingSfxPromise) {
+    pendingSfxPromise = (async () => {
+      try {
+        fs.mkdirSync(PUBLIC_AUDIO_DIR, { recursive: true });
+
+        if (!isHealthy(whooshPath)) {
+          await execa('ffmpeg', [
+            '-y',
+            '-f',
+            'lavfi',
+            '-i',
+            'anoisesrc=d=0.35:color=pink:amplitude=0.35',
+            '-af',
+            'bandpass=f=900:t=h:w=700,afade=t=in:st=0:d=0.14,afade=t=out:st=0.14:d=0.21,volume=0.55',
+            '-c:a',
+            'libmp3lame',
+            '-b:a',
+            '192k',
+            '-ar',
+            '44100',
+            '-ac',
+            '2',
+            whooshPath,
+          ]);
+          logger.info('[RemotionRenderer] Generated default public/audio/whoosh.mp3');
+        }
+
+        if (!isHealthy(popPath)) {
+          await execa('ffmpeg', [
+            '-y',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=580:duration=0.12',
+            '-af',
+            'lowpass=f=1800,afade=t=in:st=0:d=0.01,afade=t=out:st=0.025:d=0.095,volume=0.45',
+            '-c:a',
+            'libmp3lame',
+            '-b:a',
+            '192k',
+            '-ar',
+            '44100',
+            '-ac',
+            '2',
+            popPath,
+          ]);
+          logger.info('[RemotionRenderer] Generated default public/audio/pop.mp3');
+        }
+
+        return { whooshPath, popPath };
+      } finally {
+        pendingSfxPromise = null;
+      }
+    })();
+  }
+
+  return pendingSfxPromise;
+};
+
+// Warm up subtle UI transition SFX on backend boot without blocking server startup
+void ensureDefaultSfxFiles().catch((err) => {
+  logger.warn(`[RemotionRenderer] Failed to pre-generate default SFX: ${err.message}`);
+});
+
+/**
+ * Resolves local HTTP URLs for optional BGM (`bgm.mp3`) and synthesized transition SFX (`whoosh.mp3`, `pop.mp3`).
+ * @returns {Promise<{ bgmUrl: string|null, whooshUrl: string|null, popUrl: string|null }>}
+ */
+const resolveOptionalAudioAssets = async () => {
+  try {
+    await ensureDefaultSfxFiles();
+  } catch (err) {
+    logger.warn(`[RemotionRenderer] SFX asset preparation warning: ${err.message}`);
+  }
+
   const bgmExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'bgm.mp3'));
   const whooshExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'whoosh.mp3'));
   const popExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'pop.mp3'));
-  const sfxFilename = whooshExists ? 'whoosh.mp3' : popExists ? 'pop.mp3' : null;
+
   return {
     bgmUrl: bgmExists ? `http://127.0.0.1:${env.PORT}/audio/bgm.mp3` : null,
-    sfxUrl: sfxFilename ? `http://127.0.0.1:${env.PORT}/audio/${sfxFilename}` : null,
+    whooshUrl: whooshExists ? `http://127.0.0.1:${env.PORT}/audio/whoosh.mp3` : null,
+    popUrl: popExists ? `http://127.0.0.1:${env.PORT}/audio/pop.mp3` : null,
   };
 };
 
@@ -116,7 +212,7 @@ export const renderExplainerReel = async ({
       motionPlan: scene.motionPlan,
     }));
 
-    const { bgmUrl, sfxUrl } = resolveOptionalAudioAssets();
+    const { bgmUrl, whooshUrl, popUrl } = await resolveOptionalAudioAssets();
 
     const inputProps = {
       title: title || 'Tech Explainer Reel',
@@ -124,7 +220,8 @@ export const renderExplainerReel = async ({
       captions: Boolean(captions),
       showProgressBar: Boolean(showProgressBar),
       bgmUrl,
-      sfxUrl,
+      whooshUrl,
+      popUrl,
       scenes: remotionScenes,
     };
 

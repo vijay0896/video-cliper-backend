@@ -1,8 +1,9 @@
 import React from 'react';
 import { spring, useVideoConfig } from 'remotion';
 import { TechIcon, resolveAccentColor } from '../components/TechIcons.jsx';
+import { getCardStaggerFrame } from '../stagger.js';
 
-export const RecapScene = ({ motionPlan, frame, theme }) => {
+export const RecapScene = ({ motionPlan, frame, sceneFrames = 180, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 5);
   const compact = items.length >= 4;
@@ -11,10 +12,11 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
   const cardShadow = theme.cardShadow || '0 14px 34px rgba(0, 0, 0, 0.45)';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 16 : 22, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, width: '100%' }}>
       {items.map((item, idx) => {
+        const delay = getCardStaggerFrame(idx, items.length, sceneFrames);
         const enter = spring({
-          frame: Math.max(0, frame - idx * 9),
+          frame: Math.max(0, frame - delay),
           fps,
           config: { damping: 13, stiffness: 145 },
         });
@@ -26,9 +28,9 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 20,
-              padding: compact ? '20px 24px' : '24px 28px',
-              borderRadius: 22,
+              gap: 24,
+              padding: compact ? '24px 30px' : '29px 34px',
+              borderRadius: 24,
               backgroundColor: theme.cardBg,
               border: `1.5px solid ${isLight ? cardBorder : `${accent}55`}`,
               boxShadow: cardShadow,
@@ -38,8 +40,8 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
           >
             <div
               style={{
-                width: compact ? 52 : 60,
-                height: compact ? 52 : 60,
+                width: compact ? 62 : 70,
+                height: compact ? 62 : 70,
                 borderRadius: 999,
                 backgroundColor: isLight ? `${accent}16` : `${accent}24`,
                 border: `2px solid ${accent}`,
@@ -47,7 +49,7 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: 22,
+                fontSize: 26,
                 fontWeight: 800,
                 color: accent,
                 flexShrink: 0,
@@ -57,17 +59,17 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: compact ? 27 : 30, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.25 }}>
+              <div style={{ fontSize: compact ? 31 : 35, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.22 }}>
                 {item.title}
               </div>
               {item.subtitle && (
-                <div style={{ fontSize: compact ? 20 : 23, color: theme.textMuted, marginTop: 4 }}>
+                <div style={{ fontSize: compact ? 24 : 27, color: theme.textMuted, marginTop: 5 }}>
                   {item.subtitle}
                 </div>
               )}
             </div>
 
-            <TechIcon name={item.icon || 'check'} color={accent} size={30} />
+            <TechIcon name={item.icon || 'check'} color={accent} size={36} />
           </div>
         );
       })}

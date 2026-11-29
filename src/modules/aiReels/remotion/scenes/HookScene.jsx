@@ -1,13 +1,15 @@
 import React from 'react';
 import { interpolate, spring, useVideoConfig } from 'remotion';
 import { TechIcon, resolveAccentColor } from '../components/TechIcons.jsx';
+import { getCardStaggerFrame } from '../stagger.js';
 
-export const HookScene = ({ motionPlan, frame, theme }) => {
+export const HookScene = ({ motionPlan, frame, sceneFrames = 180, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 4);
+  const compact = items.length >= 4;
   const isLight = Boolean(theme.isLight);
   const cardBorder = theme.cardBorder || theme.border;
-  const cardShadow = theme.cardShadow || '0 12px 32px rgba(0,0,0,0.4)';
+  const cardShadow = theme.cardShadow || '0 14px 36px rgba(0,0,0,0.42)';
 
   const heroEnter = spring({
     frame,
@@ -22,7 +24,7 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 24,
+        gap: compact ? 20 : 26,
         width: '100%',
       }}
     >
@@ -30,12 +32,12 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
       <div
         style={{
           position: 'relative',
-          padding: '38px 34px',
+          padding: compact ? '34px 36px' : '44px 40px',
           borderRadius: 28,
           backgroundColor: theme.cardBg,
           border: `2px solid ${theme.accentPrimary}`,
           boxShadow: isLight
-            ? `0 16px 40px rgba(15, 23, 42, 0.10), 0 0 28px rgba(37, 99, 235, 0.10)`
+            ? '0 16px 40px rgba(15, 23, 42, 0.10), 0 0 28px rgba(37, 99, 235, 0.10)'
             : `0 24px 60px rgba(0,0,0,0.55), 0 0 46px rgba(56, 189, 248, ${glowPulse})`,
           transform: `translateY(${(1 - heroEnter) * 40}px) scale(${0.94 + heroEnter * 0.06})`,
           opacity: heroEnter,
@@ -48,7 +50,7 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
             top: 0,
             left: 0,
             right: 0,
-            height: 5,
+            height: 6,
             background: `linear-gradient(90deg, ${theme.accentPrimary}, ${theme.accentSecondary})`,
           }}
         />
@@ -56,9 +58,9 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <div
             style={{
-              width: 72,
-              height: 72,
-              borderRadius: 20,
+              width: 82,
+              height: 82,
+              borderRadius: 22,
               backgroundColor: isLight ? `${theme.accentPrimary}14` : `${theme.accentPrimary}1F`,
               border: `1.5px solid ${theme.accentPrimary}${isLight ? '38' : '55'}`,
               display: 'flex',
@@ -66,16 +68,16 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
               justifyContent: 'center',
             }}
           >
-            <TechIcon name={items[0]?.icon || 'rocket'} color={theme.accentPrimary} size={40} />
+            <TechIcon name={items[0]?.icon || 'rocket'} color={theme.accentPrimary} size={46} />
           </div>
 
           <span
             style={{
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: 700,
               letterSpacing: '0.12em',
-              padding: '10px 18px',
+              padding: '10px 20px',
               borderRadius: 999,
               backgroundColor: isLight ? `${theme.accentSecondary}16` : `${theme.accentSecondary}22`,
               border: `1px solid ${theme.accentSecondary}${isLight ? '44' : '66'}`,
@@ -83,17 +85,17 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
               textTransform: 'uppercase',
             }}
           >
-            {items[0]?.badge || motionPlan.pillTag || 'DEEP DIVE'}
+            {items[0]?.badge || motionPlan.pillTag || 'REAL SCENARIO'}
           </span>
         </div>
 
         <div
           style={{
-            fontSize: 40,
+            fontSize: 46,
             fontWeight: 800,
             color: theme.textPrimary,
-            lineHeight: 1.2,
-            marginBottom: 10,
+            lineHeight: 1.18,
+            marginBottom: 12,
           }}
         >
           {items[0]?.title || motionPlan.headline}
@@ -101,10 +103,10 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
         {items[0]?.subtitle && (
           <div
             style={{
-              fontSize: 28,
+              fontSize: 32,
               fontWeight: 500,
               color: theme.textMuted,
-              lineHeight: 1.35,
+              lineHeight: 1.32,
             }}
           >
             {items[0].subtitle}
@@ -113,79 +115,82 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
       </div>
 
       {/* Supporting Stat / Impact Cards */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {items.slice(1).map((item, idx) => {
-          const cardEnter = spring({
-            frame: Math.max(0, frame - (idx + 1) * 9),
-            fps,
-            config: { damping: 14, stiffness: 130 },
-          });
-          const itemAccent = resolveAccentColor(item.accent, theme);
+      {items.length > 1 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 16 : 22 }}>
+          {items.slice(1).map((item, idx) => {
+            const delay = getCardStaggerFrame(idx + 1, items.length, sceneFrames);
+            const cardEnter = spring({
+              frame: Math.max(0, frame - delay),
+              fps,
+              config: { damping: 14, stiffness: 130 },
+            });
+            const itemAccent = resolveAccentColor(item.accent, theme);
 
-          return (
-            <div
-              key={idx}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 22,
-                padding: '24px 28px',
-                borderRadius: 22,
-                backgroundColor: theme.cardBg,
-                border: `1.5px solid ${isLight ? cardBorder : `${itemAccent}44`}`,
-                boxShadow: cardShadow,
-                transform: `translateY(${(1 - cardEnter) * 32}px)`,
-                opacity: cardEnter,
-              }}
-            >
+            return (
               <div
+                key={idx}
                 style={{
-                  width: 60,
-                  height: 60,
-                  borderRadius: 16,
-                  backgroundColor: isLight ? `${itemAccent}14` : `${itemAccent}1F`,
-                  border: `1px solid ${itemAccent}${isLight ? '38' : '55'}`,
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
+                  gap: 24,
+                  padding: compact ? '24px 30px' : '28px 34px',
+                  borderRadius: 24,
+                  backgroundColor: theme.cardBg,
+                  border: `1.5px solid ${isLight ? cardBorder : `${itemAccent}44`}`,
+                  boxShadow: cardShadow,
+                  transform: `translateY(${(1 - cardEnter) * 32}px)`,
+                  opacity: cardEnter,
                 }}
               >
-                <TechIcon name={item.icon} color={itemAccent} size={32} />
-              </div>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 30, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.25 }}>
-                  {item.title}
-                </div>
-                {item.subtitle && (
-                  <div style={{ fontSize: 23, color: theme.textMuted, marginTop: 4, lineHeight: 1.3 }}>
-                    {item.subtitle}
-                  </div>
-                )}
-              </div>
-
-              {item.badge && (
-                <span
+                <div
                   style={{
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                    fontSize: 19,
-                    fontWeight: 700,
-                    padding: '7px 14px',
-                    borderRadius: 10,
-                    backgroundColor: isLight ? `${itemAccent}18` : `${itemAccent}22`,
-                    color: itemAccent,
-                    textTransform: 'uppercase',
+                    width: 68,
+                    height: 68,
+                    borderRadius: 18,
+                    backgroundColor: isLight ? `${itemAccent}14` : `${itemAccent}1F`,
+                    border: `1px solid ${itemAccent}${isLight ? '38' : '55'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     flexShrink: 0,
                   }}
                 >
-                  {item.badge}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                  <TechIcon name={item.icon} color={itemAccent} size={36} />
+                </div>
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 35, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.22 }}>
+                    {item.title}
+                  </div>
+                  {item.subtitle && (
+                    <div style={{ fontSize: 27, color: theme.textMuted, marginTop: 5, lineHeight: 1.3 }}>
+                      {item.subtitle}
+                    </div>
+                  )}
+                </div>
+
+                {item.badge && (
+                  <span
+                    style={{
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                      fontSize: 21,
+                      fontWeight: 700,
+                      padding: '8px 16px',
+                      borderRadius: 12,
+                      backgroundColor: isLight ? `${itemAccent}18` : `${itemAccent}22`,
+                      color: itemAccent,
+                      textTransform: 'uppercase',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

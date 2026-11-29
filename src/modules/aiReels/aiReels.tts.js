@@ -603,10 +603,10 @@ const alignNarrationWordTimings = (narrationText, boundaries, durationSec) => {
     });
   }
 
-  // Proportional alignment weighted by character length (+ punctuation pause weight)
+  // Proportional alignment weighted by Unicode word/digit length (+ punctuation pause weight)
   const weights = words.map((w) => {
-    const cleanLen = Math.max(2, w.replace(/[^a-zA-Z0-9]/g, '').length);
-    const tailPause = /[,.;!?]$/.test(w) ? 1.5 : 0;
+    const cleanLen = Math.max(2, w.replace(/[^\p{L}\p{N}]/gu, '').length);
+    const tailPause = /[,.;!?—]$/.test(w) ? 1.5 : 0;
     return cleanLen + tailPause;
   });
   const totalWeight = weights.reduce((acc, w) => acc + w, 0);

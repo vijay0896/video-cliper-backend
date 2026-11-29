@@ -1,8 +1,9 @@
 import React from 'react';
 import { spring, useVideoConfig } from 'remotion';
 import { TechIcon, resolveAccentColor } from '../components/TechIcons.jsx';
+import { getCardStaggerFrame } from '../stagger.js';
 
-export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
+export const ComparisonSplitScene = ({ motionPlan, frame, sceneFrames = 180, theme }) => {
   const { fps } = useVideoConfig();
   const isLight = Boolean(theme.isLight);
 
@@ -31,7 +32,12 @@ export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
   );
 
   const leftEnter = spring({ frame, fps, config: { damping: 14, stiffness: 125 } });
-  const rightEnter = spring({ frame: Math.max(0, frame - 10), fps, config: { damping: 14, stiffness: 125 } });
+  const rightDelay = getCardStaggerFrame(1, 2, sceneFrames);
+  const rightEnter = spring({
+    frame: Math.max(0, frame - rightDelay),
+    fps,
+    config: { damping: 14, stiffness: 125 },
+  });
 
   const problemAccent = isLight ? '#DC2626' : '#EF4444';
   const problemBg = isLight ? '#FEF2F2' : theme.cardBg;
@@ -58,8 +64,8 @@ export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
     <div
       style={{
         flex: 1,
-        padding: '26px 24px',
-        borderRadius: 24,
+        padding: '32px 30px',
+        borderRadius: 26,
         backgroundColor: panelBg,
         border: `2px solid ${isLight ? accentHex : `${accentHex}66`}`,
         boxShadow: isLight
@@ -69,7 +75,7 @@ export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
         opacity: enter,
         display: 'flex',
         flexDirection: 'column',
-        gap: 16,
+        gap: 18,
       }}
     >
       <div
@@ -78,16 +84,16 @@ export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
           alignItems: 'center',
           justifyContent: 'space-between',
           borderBottom: `1px solid ${isLight ? itemBorder : theme.border}`,
-          paddingBottom: 14,
+          paddingBottom: 16,
         }}
       >
-        <span style={{ fontSize: 28, fontWeight: 800, color: theme.textPrimary }}>{title}</span>
+        <span style={{ fontSize: 33, fontWeight: 800, color: theme.textPrimary }}>{title}</span>
         <span
           style={{
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-            fontSize: 17,
+            fontSize: 20,
             fontWeight: 700,
-            padding: '5px 12px',
+            padding: '6px 14px',
             borderRadius: 999,
             backgroundColor: isLight ? `${accentHex}1A` : `${accentHex}22`,
             color: accentHex,
@@ -103,26 +109,26 @@ export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
           style={{
             display: 'flex',
             alignItems: 'flex-start',
-            gap: 14,
-            padding: '16px 18px',
-            borderRadius: 16,
+            gap: 16,
+            padding: '20px 24px',
+            borderRadius: 18,
             backgroundColor: itemBg,
             border: `1px solid ${itemBorder}`,
           }}
         >
-          <div style={{ marginTop: 2, flexShrink: 0 }}>
+          <div style={{ marginTop: 3, flexShrink: 0 }}>
             <TechIcon
               name={it.icon}
               color={resolveAccentColor(it.accent || defaultAccent, theme)}
-              size={28}
+              size={34}
             />
           </div>
           <div>
-            <div style={{ fontSize: 25, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.25 }}>
+            <div style={{ fontSize: 30, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.25 }}>
               {it.title}
             </div>
             {it.subtitle && (
-              <div style={{ fontSize: 20, color: theme.textMuted, marginTop: 4, lineHeight: 1.3 }}>
+              <div style={{ fontSize: 24, color: theme.textMuted, marginTop: 5, lineHeight: 1.3 }}>
                 {it.subtitle}
               </div>
             )}
@@ -133,7 +139,7 @@ export const ComparisonSplitScene = ({ motionPlan, frame, theme }) => {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 26, width: '100%' }}>
       {renderPanel({
         title: 'Naive Approach',
         tag: 'BOTTLENECK',

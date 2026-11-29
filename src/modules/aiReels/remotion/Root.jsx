@@ -32,7 +32,8 @@ const DEFAULT_PROPS = {
   captions: true,
   showProgressBar: true,
   bgmUrl: null,
-  sfxUrl: null,
+  whooshUrl: null,
+  popUrl: null,
   scenes: [
     {
       index: 1,

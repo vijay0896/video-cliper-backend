@@ -10,6 +10,7 @@ import {
 } from 'remotion';
 import { ProgressBar } from './components/ProgressBar.jsx';
 import { WordCaptions } from './components/WordCaptions.jsx';
+import { getCardStaggerFrame } from './stagger.js';
 import { HookScene } from './scenes/HookScene.jsx';
 import { ArchitectureFlowScene } from './scenes/ArchitectureFlowScene.jsx';
 import { LayerStackScene } from './scenes/LayerStackScene.jsx';
@@ -17,21 +18,21 @@ import { LookupTableScene } from './scenes/LookupTableScene.jsx';
 import { ComparisonSplitScene } from './scenes/ComparisonSplitScene.jsx';
 import { RecapScene } from './scenes/RecapScene.jsx';
 
-const SceneStage = ({ motionPlan, localFrame, theme }) => {
+const SceneStage = ({ motionPlan, localFrame, sceneFrames, theme }) => {
   switch (motionPlan?.sceneType) {
     case 'hook_card':
-      return <HookScene motionPlan={motionPlan} frame={localFrame} theme={theme} />;
+      return <HookScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
     case 'layer_stack':
-      return <LayerStackScene motionPlan={motionPlan} frame={localFrame} theme={theme} />;
+      return <LayerStackScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
     case 'lookup_table':
-      return <LookupTableScene motionPlan={motionPlan} frame={localFrame} theme={theme} />;
+      return <LookupTableScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
     case 'comparison_split':
-      return <ComparisonSplitScene motionPlan={motionPlan} frame={localFrame} theme={theme} />;
+      return <ComparisonSplitScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
     case 'recap_list':
-      return <RecapScene motionPlan={motionPlan} frame={localFrame} theme={theme} />;
+      return <RecapScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
     case 'architecture_flow':
     default:
-      return <ArchitectureFlowScene motionPlan={motionPlan} frame={localFrame} theme={theme} />;
+      return <ArchitectureFlowScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
   }
 };
 
@@ -43,7 +44,8 @@ const SceneFrame = ({
   theme,
   captions,
   showProgressBar,
-  sfxUrl,
+  whooshUrl,
+  popUrl,
 }) => {
   const localFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -56,11 +58,27 @@ const SceneFrame = ({
     config: { damping: 16, stiffness: 140 },
   });
 
+  const takeawayDelay = Math.min(Math.max(18, Math.round(sceneFrames * 0.56)), Math.max(18, sceneFrames - 30));
   const takeawayEnter = spring({
-    frame: Math.max(0, localFrame - 16),
+    frame: Math.max(0, localFrame - takeawayDelay),
     fps,
     config: { damping: 16, stiffness: 120 },
   });
+
+  // Align pop micro-SFX triggers precisely with each card's staggered entrance
+  const popFrames = useMemo(() => {
+    if (!popUrl) return [];
+    const totalCards =
+      plan.sceneType === 'comparison_split' ? 2 : Math.max(1, (plan.items || []).length);
+    const triggers = [];
+    for (let idx = 0; idx < totalCards; idx += 1) {
+      const delay = getCardStaggerFrame(idx, totalCards, sceneFrames);
+      // Avoid playing pop at frame 0 when whoosh already marks the scene transition
+      if (delay === 0 && sceneIndex > 0) continue;
+      if (delay < sceneFrames - 12) triggers.push(delay);
+    }
+    return triggers;
+  }, [popUrl, plan.sceneType, plan.items, sceneFrames, sceneIndex]);
 
   const pillBg = theme.pillBg || `${theme.accentPrimary}1F`;
   const pillText = theme.pillText || theme.accentPrimary;
@@ -72,9 +90,19 @@ const SceneFrame = ({
   return (
     <AbsoluteFill>
       {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}
-      {sfxUrl && sceneIndex > 0 ? (
-        <Audio src={sfxUrl} volume={0.18} onError={() => {}} />
+      {whooshUrl && sceneIndex > 0 ? (
+        <Audio src={whooshUrl} volume={0.14} onError={() => {}} />
       ) : null}
+      {popUrl &&
+        popFrames.map((startFrame, idx) => (
+          <Sequence
+            key={`pop-${idx}-${startFrame}`}
+            from={startFrame}
+            durationInFrames={Math.max(12, Math.min(24, sceneFrames - startFrame))}
+          >
+            <Audio src={popUrl} volume={0.12} onError={() => {}} />
+          </Sequence>
+        ))}
 
       {showProgressBar && (
         <ProgressBar
@@ -86,18 +114,18 @@ const SceneFrame = ({
         />
       )}
 
-      {/* Scene Pill Tag + Bold Headline */}
+      {/* Scene Pill Tag + Bold Headline (width ~960px centered) */}
       <div
         style={{
           position: 'absolute',
-          top: 146,
-          left: 56,
-          right: 56,
+          top: 138,
+          left: 60,
+          right: 60,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-start',
-          gap: 14,
-          transform: `translateY(${(1 - headerEnter) * 20}px)`,
+          gap: 10,
+          transform: `translateY(${(1 - headerEnter) * 18}px)`,
           opacity: headerEnter,
           zIndex: 20,
         }}
@@ -107,7 +135,7 @@ const SceneFrame = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 10,
-            padding: '8px 18px',
+            padding: '7px 18px',
             borderRadius: 999,
             backgroundColor: pillBg,
             border: `1.5px solid ${pillBorder}`,
@@ -153,14 +181,14 @@ const SceneFrame = ({
         </h1>
       </div>
 
-      {/* Center Animated Architecture Stage */}
+      {/* Center Animated Architecture Stage (safe middle zone y: 268..1460, width ~960px) */}
       <div
         style={{
           position: 'absolute',
-          top: 356,
-          left: 56,
-          right: 56,
-          bottom: 420,
+          top: 268,
+          left: 60,
+          right: 60,
+          bottom: 460,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
@@ -168,13 +196,18 @@ const SceneFrame = ({
           zIndex: 15,
         }}
       >
-        <SceneStage motionPlan={plan} localFrame={localFrame} theme={theme} />
+        <SceneStage
+          motionPlan={plan}
+          localFrame={localFrame}
+          sceneFrames={sceneFrames}
+          theme={theme}
+        />
 
         {plan.takeaway && (
           <div
             style={{
-              padding: '16px 24px',
-              borderRadius: 16,
+              padding: '18px 26px',
+              borderRadius: 18,
               backgroundColor: takeawayBg,
               border: `1.5px solid ${takeawayBorder}`,
               boxShadow: isLight ? '0 6px 18px rgba(15, 23, 42, 0.05)' : 'none',
@@ -187,8 +220,8 @@ const SceneFrame = ({
           >
             <span
               style={{
-                width: 10,
-                height: 10,
+                width: 11,
+                height: 11,
                 borderRadius: 999,
                 backgroundColor: theme.accentSecondary,
                 flexShrink: 0,
@@ -196,7 +229,7 @@ const SceneFrame = ({
             />
             <span
               style={{
-                fontSize: 24,
+                fontSize: 27,
                 fontWeight: 700,
                 color: theme.textPrimary,
                 lineHeight: 1.3,
@@ -226,7 +259,8 @@ export const ExplainerVideo = ({
   captions = true,
   showProgressBar = true,
   bgmUrl = null,
-  sfxUrl = null,
+  whooshUrl = null,
+  popUrl = null,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -257,7 +291,7 @@ export const ExplainerVideo = ({
     >
       {/* Optional Ambient Background Music Loop */}
       {bgmUrl ? (
-        <Audio src={bgmUrl} loop volume={0.09} onError={() => {}} />
+        <Audio src={bgmUrl} loop volume={0.07} onError={() => {}} />
       ) : null}
 
       {/* Subtle Animated Tech Grid Background */}
@@ -313,7 +347,8 @@ export const ExplainerVideo = ({
             theme={theme}
             captions={captions}
             showProgressBar={showProgressBar}
-            sfxUrl={sfxUrl}
+            whooshUrl={whooshUrl}
+            popUrl={popUrl}
           />
         </Sequence>
       ))}

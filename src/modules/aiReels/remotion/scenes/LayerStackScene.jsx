@@ -1,8 +1,9 @@
 import React from 'react';
 import { spring, useVideoConfig } from 'remotion';
 import { TechIcon, resolveAccentColor } from '../components/TechIcons.jsx';
+import { getCardStaggerFrame } from '../stagger.js';
 
-export const LayerStackScene = ({ motionPlan, frame, theme }) => {
+export const LayerStackScene = ({ motionPlan, frame, sceneFrames = 180, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 5);
   const compact = items.length >= 4;
@@ -11,9 +12,9 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
   const cardShadow = theme.cardShadow || '0 14px 30px rgba(0, 0, 0, 0.45)';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 16 : 22, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 18 : 26, width: '100%' }}>
       {items.map((item, idx) => {
-        const delay = idx * 8;
+        const delay = getCardStaggerFrame(idx, items.length, sceneFrames);
         const enter = spring({
           frame: Math.max(0, frame - delay),
           fps,
@@ -30,12 +31,12 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
               position: 'relative',
               display: 'flex',
               alignItems: 'center',
-              gap: 20,
-              padding: compact ? '20px 26px' : '26px 30px',
-              borderRadius: 20,
+              gap: 22,
+              padding: compact ? '22px 30px' : '30px 36px',
+              borderRadius: 22,
               backgroundColor: theme.cardBg,
               border: `1.5px solid ${cardBorder}`,
-              borderLeft: `8px solid ${accent}`,
+              borderLeft: `9px solid ${accent}`,
               boxShadow: isLight ? cardShadow : `${cardShadow}, inset 0 0 28px ${accent}0D`,
               transform: `translateX(${offsetX}px)`,
               opacity: enter,
@@ -44,10 +45,10 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
             <div
               style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: 24,
+                fontSize: 28,
                 fontWeight: 800,
                 color: accent,
-                minWidth: 52,
+                minWidth: 56,
               }}
             >
               L{idx + 1}
@@ -55,9 +56,9 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
 
             <div
               style={{
-                width: compact ? 54 : 62,
-                height: compact ? 54 : 62,
-                borderRadius: 14,
+                width: compact ? 62 : 72,
+                height: compact ? 62 : 72,
+                borderRadius: 16,
                 backgroundColor: isLight ? `${accent}14` : `${accent}1E`,
                 display: 'flex',
                 alignItems: 'center',
@@ -65,15 +66,15 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
                 flexShrink: 0,
               }}
             >
-              <TechIcon name={item.icon} color={accent} size={compact ? 28 : 32} />
+              <TechIcon name={item.icon} color={accent} size={compact ? 33 : 38} />
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: compact ? 27 : 31, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.2 }}>
+              <div style={{ fontSize: compact ? 31 : 36, fontWeight: 700, color: theme.textPrimary, lineHeight: 1.2 }}>
                 {item.title}
               </div>
               {item.subtitle && (
-                <div style={{ fontSize: compact ? 20 : 23, color: theme.textMuted, marginTop: 4 }}>
+                <div style={{ fontSize: compact ? 24 : 27, color: theme.textMuted, marginTop: 5 }}>
                   {item.subtitle}
                 </div>
               )}
@@ -83,10 +84,10 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
               <span
                 style={{
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                  fontSize: 18,
+                  fontSize: 21,
                   fontWeight: 700,
-                  padding: '6px 14px',
-                  borderRadius: 8,
+                  padding: '8px 16px',
+                  borderRadius: 10,
                   backgroundColor: isLight ? `${accent}16` : `${accent}20`,
                   color: accent,
                   textTransform: 'uppercase',

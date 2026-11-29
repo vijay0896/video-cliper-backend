@@ -198,27 +198,12 @@ export const TECH_ICON_NAMES = [
 ];
 
 export const DEFAULT_MOTION_PLAN = {
-  sceneType: 'architecture_flow',
-  pillTag: 'ARCHITECTURE',
-  headline: 'How the Request Flows',
-  takeaway: 'Clean separation keeps latency sub-50ms',
-  connectorLabel: 'ROUTES TO',
-  items: [
-    {
-      title: 'Client Request',
-      subtitle: 'HTTPS payload sent',
-      badge: 'EDGE',
-      accent: 'cyan',
-      icon: 'laptop',
-    },
-    {
-      title: 'API Gateway',
-      subtitle: 'Auth & rate limit check',
-      badge: 'CORE',
-      accent: 'amber',
-      icon: 'server',
-    },
-  ],
+  sceneType: 'hook_card',
+  pillTag: 'REAL SCENARIO',
+  headline: 'Real-World System Breakdown',
+  takeaway: 'Concrete request flow across decoupled stages',
+  connectorLabel: 'TRIGGERS',
+  items: [],
 };
 
 export const AI_REELS_PROGRESS = {
