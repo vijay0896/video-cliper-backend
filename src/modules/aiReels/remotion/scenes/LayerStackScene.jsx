@@ -6,6 +6,9 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 5);
   const compact = items.length >= 4;
+  const isLight = Boolean(theme.isLight);
+  const cardBorder = theme.cardBorder || theme.border;
+  const cardShadow = theme.cardShadow || '0 14px 30px rgba(0, 0, 0, 0.45)';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 16 : 22, width: '100%' }}>
@@ -31,9 +34,9 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
               padding: compact ? '20px 26px' : '26px 30px',
               borderRadius: 20,
               backgroundColor: theme.cardBg,
-              border: `1.5px solid ${theme.border}`,
+              border: `1.5px solid ${cardBorder}`,
               borderLeft: `8px solid ${accent}`,
-              boxShadow: `0 14px 30px rgba(0, 0, 0, 0.45), inset 0 0 28px ${accent}0D`,
+              boxShadow: isLight ? cardShadow : `${cardShadow}, inset 0 0 28px ${accent}0D`,
               transform: `translateX(${offsetX}px)`,
               opacity: enter,
             }}
@@ -55,7 +58,7 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
                 width: compact ? 54 : 62,
                 height: compact ? 54 : 62,
                 borderRadius: 14,
-                backgroundColor: `${accent}1E`,
+                backgroundColor: isLight ? `${accent}14` : `${accent}1E`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -84,7 +87,7 @@ export const LayerStackScene = ({ motionPlan, frame, theme }) => {
                   fontWeight: 700,
                   padding: '6px 14px',
                   borderRadius: 8,
-                  backgroundColor: `${accent}20`,
+                  backgroundColor: isLight ? `${accent}16` : `${accent}20`,
                   color: accent,
                   textTransform: 'uppercase',
                   flexShrink: 0,

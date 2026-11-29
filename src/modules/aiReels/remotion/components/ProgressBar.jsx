@@ -9,6 +9,9 @@ export const ProgressBar = ({
   theme,
 }) => {
   const safeTotal = Math.max(1, totalScenes);
+  const isLight = Boolean(theme.isLight);
+  const trackBg = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+
   const pct = interpolate(localFrame, [0, Math.max(1, sceneFrames)], [0, 100], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
@@ -39,7 +42,7 @@ export const ProgressBar = ({
                 flex: 1,
                 height: 7,
                 borderRadius: 999,
-                backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                backgroundColor: trackBg,
                 overflow: 'hidden',
               }}
             >
@@ -66,6 +69,7 @@ export const ProgressBar = ({
           letterSpacing: '0.12em',
           color: theme.textMuted,
           textTransform: 'uppercase',
+          fontWeight: isLight ? 600 : 500,
         }}
       >
         <span>SYSTEM EXPLAINER</span>

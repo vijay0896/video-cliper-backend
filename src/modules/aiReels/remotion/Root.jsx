@@ -5,14 +5,25 @@ import { ExplainerVideo } from './ExplainerVideo.jsx';
 const FPS = 30;
 
 const DEFAULT_THEME = {
+  id: 'dark_tech',
   label: 'Dark Tech',
+  isLight: false,
   bg: '#090D16',
+  gridColor: 'rgba(30, 41, 59, 0.42)',
+  ambientGlow: 'rgba(56, 189, 248, 0.16)',
   cardBg: '#111827',
+  cardBorder: '#1E293B',
   border: '#1E293B',
+  cardShadow: '0 16px 38px rgba(0, 0, 0, 0.48)',
   accentPrimary: '#38BDF8',
   accentSecondary: '#F59E0B',
   textPrimary: '#F8FAFC',
   textMuted: '#94A3B8',
+  pillBg: 'rgba(56, 189, 248, 0.12)',
+  pillText: '#38BDF8',
+  captionPillBg: 'rgba(8, 12, 22, 0.90)',
+  captionText: '#F8FAFC',
+  captionHighlight: '#F59E0B',
 };
 
 const DEFAULT_PROPS = {
@@ -20,6 +31,8 @@ const DEFAULT_PROPS = {
   theme: DEFAULT_THEME,
   captions: true,
   showProgressBar: true,
+  bgmUrl: null,
+  whooshUrl: null,
   scenes: [
     {
       index: 1,
@@ -55,7 +68,7 @@ export const RemotionRoot = () => {
       calculateMetadata={({ props }) => {
         const scenes = Array.isArray(props.scenes) && props.scenes.length > 0 ? props.scenes : DEFAULT_PROPS.scenes;
         const totalFrames = scenes.reduce((sum, scene) => {
-          const sec = Math.max(2, Number(scene.durationSec) || 5);
+          const sec = Math.max(1.5, Number(scene.durationSec) || 5);
           return sum + Math.max(30, Math.round(sec * FPS));
         }, 0);
 

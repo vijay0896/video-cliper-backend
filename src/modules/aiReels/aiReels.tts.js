@@ -1,17 +1,19 @@
 import fs from 'fs';
 import path from 'path';
 import { randomBytes } from 'crypto';
+import { execa } from 'execa';
 import WebSocket from 'ws';
 import { IsomorphicDRM, IsomorphicEdgeTTS } from 'edge-tts-universal';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../core/utils/appError.js';
 import { MediaService } from '../media/media.service.js';
+import { cleanupFiles } from '../render/render.utils.js';
 import { VOICE_PRESETS, VOICE_STYLE_RATE_DELTA } from './aiReels.constants.js';
 
 /**
  * @file aiReels.tts.js
- * @description Unlimited Free Neural TTS synthesis via Microsoft Edge Read Aloud (edge-tts-universal)
- * with exact WordBoundary extraction and character-weighted fallback timing.
+ * @description Free Edge Neural TTS synthesizer supporting dual-track Devanagari `ttsText`,
+ * FFmpeg silence trimming + EBU R128 loudnorm, and Roman caption word-timing alignment.
  */
 
 const EDGE_V2_WSS_BASE = 'wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1';
@@ -20,6 +22,9 @@ const EDGE_CHROMIUM_VERSION = '143.0.3650.75';
 const EDGE_GEC_VERSION = `1-${EDGE_CHROMIUM_VERSION}`;
 const EDGE_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0';
+
+const SILENCE_AND_LOUDNORM_FILTER =
+  'silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=-1:stop_duration=0.18:stop_threshold=-42dB,loudnorm=I=-16:TP=-1.5:LRA=11';
 
 /**
  * Escapes characters unsafe inside SSML XML text nodes.
@@ -36,105 +41,169 @@ const escapeXml = (text = '') =>
     .replace(/'/g, '&apos;');
 
 /**
- * Converts a short Edge voice ID (e.g., "hi-IN-MadhurNeural") to SSML full voice format.
+ * Converts a short Edge voice ID to SSML full voice format.
+ * Supports multilingual and Indian voices cleanly.
  * @param {string} voiceId
  * @returns {string}
  */
-const formatSsmlVoiceName = (voiceId = 'hi-IN-MadhurNeural') => {
+const formatSsmlVoiceName = (voiceId = 'en-US-AndrewMultilingualNeural') => {
   if (voiceId.startsWith('Microsoft Server Speech')) return voiceId;
   const match = /^([a-z]{2,})-([A-Z]{2,})-(.+Neural)$/.exec(voiceId.trim());
-  if (!match) return 'Microsoft Server Speech Text to Speech Voice (hi-IN, MadhurNeural)';
+  if (!match) return 'Microsoft Server Speech Text to Speech Voice (en-US, AndrewMultilingualNeural)';
   const [, lang, region, name] = match;
   return `Microsoft Server Speech Text to Speech Voice (${lang}-${region}, ${name})`;
 };
 
 /**
- * Computes normalized speech rate percentage (e.g., "+10%") from voice preset + delivery style.
+ * Computes prosody `{ rate, pitch }` from preset metadata + delivery style.
+ * Guarantees snappy `+16%..+20%` Reels pacing when `voiceStyle === 'energetic'`.
  * @param {string} voiceName
  * @param {string} voiceStyle
- * @returns {string}
+ * @returns {{ rate: string, pitch: string }}
  */
-export const resolveEffectiveRate = (voiceName = 'hi-IN-MadhurNeural', voiceStyle = 'energetic') => {
+export const resolveEffectiveProsody = (
+  voiceName = 'en-US-AndrewMultilingualNeural',
+  voiceStyle = 'energetic'
+) => {
   const preset = VOICE_PRESETS.find((v) => v.id === voiceName) || VOICE_PRESETS[0];
-  const basePct = parseInt(preset?.rate || '+6%', 10) || 6;
-  const deltaPct = VOICE_STYLE_RATE_DELTA[voiceStyle] ?? 0;
-  const combined = Math.max(-15, Math.min(20, basePct + deltaPct));
-  return `${combined >= 0 ? '+' : ''}${combined}%`;
-};
+  const basePct = parseInt(preset?.rate || '+14%', 10) || 14;
+  const deltaPct = VOICE_STYLE_RATE_DELTA[voiceStyle] ?? 4;
 
-/**
- * Builds accurate character-weighted word timings across a spoken duration when exact boundary events are absent.
- * @param {string} text
- * @param {number} durationSec
- * @returns {Array<{ word: string, startSec: number, endSec: number }>}
- */
-export const buildCharWeightedWordTimings = (text = '', durationSec = 5) => {
-  const words = String(text).trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-
-  const padStart = Math.min(0.06, durationSec * 0.02);
-  const padEnd = Math.min(0.08, durationSec * 0.03);
-  const activeSpan = Math.max(0.4, durationSec - padStart - padEnd);
-
-  // Give slightly higher weight to characters and trailing sentence punctuation pauses
-  const weights = words.map((w) => {
-    const cleanLen = Math.max(2, w.replace(/[^\p{L}\p{N}]/gu, '').length);
-    const pauseBonus = /[,.!?।]$/.test(w) ? 2.5 : 0;
-    return cleanLen + pauseBonus;
-  });
-  const totalWeight = weights.reduce((acc, val) => acc + val, 0) || words.length;
-
-  let cursor = padStart;
-  return words.map((word, idx) => {
-    const segDur = (weights[idx] / totalWeight) * activeSpan;
-    const startSec = Number(cursor.toFixed(3));
-    const endSec = Number(Math.min(durationSec, cursor + segDur).toFixed(3));
-    cursor += segDur;
-    return { word, startSec, endSec };
-  });
-};
-
-/**
- * Normalizes raw WordBoundary records against the probed MP3 duration.
- * @param {Array<{ word: string, startSec: number, endSec: number }>} boundaries
- * @param {string} narration
- * @param {number} durationSec
- * @returns {Array<{ word: string, startSec: number, endSec: number }>}
- */
-const normalizeWordTimings = (boundaries = [], narration = '', durationSec = 5) => {
-  const valid = boundaries
-    .map((item) => ({
-      word: String(item.word || '').trim(),
-      startSec: Math.max(0, Math.min(durationSec, Number(item.startSec) || 0)),
-      endSec: Math.max(0, Math.min(durationSec, Number(item.endSec) || 0)),
-    }))
-    .filter((item) => item.word.length > 0 && item.endSec >= item.startSec);
-
-  if (valid.length === 0) {
-    return buildCharWeightedWordTimings(narration, durationSec);
+  let combined = basePct + deltaPct;
+  if (voiceStyle === 'energetic') {
+    combined = Math.max(16, Math.min(20, combined));
+  } else {
+    combined = Math.max(-10, Math.min(18, combined));
   }
 
-  return valid.map((item, idx) => {
-    const nextStart = valid[idx + 1]?.startSec;
-    const minEnd = Math.max(item.endSec, item.startSec + 0.06);
-    const clampedEnd = nextStart !== undefined ? Math.min(minEnd, nextStart) : Math.min(durationSec, minEnd);
+  return {
+    rate: `${combined >= 0 ? '+' : ''}${combined}%`,
+    pitch: preset?.pitch || '+1Hz',
+  };
+};
+
+/**
+ * Backward-compatible rate resolver export.
+ */
+export const resolveEffectiveRate = (voiceName, voiceStyle) =>
+  resolveEffectiveProsody(voiceName, voiceStyle).rate;
+
+/**
+ * Estimates spoken weight for Roman Hinglish / English words (giving higher weight to acronyms, numbers & pauses).
+ * @param {string} word
+ * @returns {number}
+ */
+const estimateSpokenWordWeight = (word = '') => {
+  const stripped = word.replace(/[^\p{L}\p{N}]/gu, '');
+  const isAcronym = /^[A-Z]{2,6}$/.test(stripped);
+  const hasDigits = /\d/.test(stripped);
+
+  let base = Math.max(2.5, stripped.length);
+  if (isAcronym) base = Math.max(base * 2.3, 7.5);
+  if (hasDigits) base = Math.max(base * 1.9, 6.5);
+  const pauseBonus = /[,.!?।]$/.test(word) ? 2.8 : 0;
+  return base + pauseBonus;
+};
+
+/**
+ * Aligns Roman `narration` words to post-trim audio duration, guided by Edge TTS WordBoundary timestamps.
+ * Ensures captions stay strictly locked after leading/trailing silence removal even when `ttsText` is Devanagari.
+ * @param {Array<{ word: string, startSec: number, endSec: number }>} boundaries
+ * @param {string} narration
+ * @param {number} trimmedDurationSec
+ * @returns {Array<{ word: string, startSec: number, endSec: number }>}
+ */
+export const alignNarrationWordTimings = (boundaries = [], narration = '', trimmedDurationSec = 4) => {
+  const narrationWords = String(narration).trim().split(/\s+/).filter(Boolean);
+  if (narrationWords.length === 0) return [];
+
+  const validBoundaries = boundaries
+    .map((b) => ({
+      word: String(b.word || '').trim(),
+      startSec: Math.max(0, Number(b.startSec) || 0),
+      endSec: Math.max(0, Number(b.endSec) || 0),
+    }))
+    .filter((b) => b.word.length > 0 && b.endSec >= b.startSec);
+
+  // When spoken text words align 1:1 with narration words, map directly across trimmed duration
+  if (validBoundaries.length === narrationWords.length && validBoundaries.length > 0) {
+    const firstStart = validBoundaries[0].startSec;
+    const rawSpan = Math.max(0.25, validBoundaries[validBoundaries.length - 1].endSec - firstStart);
+    const scale = trimmedDurationSec / rawSpan;
+
+    return narrationWords.map((word, idx) => {
+      const b = validBoundaries[idx];
+      const nextB = validBoundaries[idx + 1];
+      const startSec = Math.max(0, (b.startSec - firstStart) * scale);
+      const rawEnd = nextB ? (nextB.startSec - firstStart) * scale : trimmedDurationSec;
+      const endSec = Math.min(trimmedDurationSec, Math.max(startSec + 0.08, rawEnd));
+      return {
+        word,
+        startSec: Number(startSec.toFixed(3)),
+        endSec: Number(endSec.toFixed(3)),
+      };
+    });
+  }
+
+  // Dual-track alignment: map cumulative spoken weights onto Edge WordBoundary speech progression curve
+  const weights = narrationWords.map(estimateSpokenWordWeight);
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || narrationWords.length;
+
+  const hasCurve = validBoundaries.length >= 2;
+  const curveStart = hasCurve ? validBoundaries[0].startSec : 0;
+  const curveSpan = hasCurve
+    ? Math.max(0.25, validBoundaries[validBoundaries.length - 1].endSec - curveStart)
+    : trimmedDurationSec;
+
+  const projectFractionToSec = (frac) => {
+    const clamped = Math.max(0, Math.min(1, frac));
+    if (!hasCurve) return clamped * trimmedDurationSec;
+
+    const floatIdx = clamped * (validBoundaries.length - 1);
+    const lo = Math.floor(floatIdx);
+    const hi = Math.min(validBoundaries.length - 1, lo + 1);
+    const t = floatIdx - lo;
+    const rawTime =
+      validBoundaries[lo].startSec +
+      t * (validBoundaries[hi].endSec - validBoundaries[lo].startSec);
+    return Math.max(0, Math.min(trimmedDurationSec, ((rawTime - curveStart) / curveSpan) * trimmedDurationSec));
+  };
+
+  let accWeight = 0;
+  return narrationWords.map((word, idx) => {
+    const startFrac = accWeight / totalWeight;
+    accWeight += weights[idx];
+    const endFrac = accWeight / totalWeight;
+
+    const startSec = idx === 0 ? 0 : projectFractionToSec(startFrac);
+    const endSec = idx === narrationWords.length - 1
+      ? trimmedDurationSec
+      : Math.max(startSec + 0.08, projectFractionToSec(endFrac));
+
     return {
-      word: item.word,
-      startSec: Number(item.startSec.toFixed(3)),
-      endSec: Number(Math.max(item.startSec, clampedEnd).toFixed(3)),
+      word,
+      startSec: Number(startSec.toFixed(3)),
+      endSec: Number(Math.min(trimmedDurationSec, endSec).toFixed(3)),
     };
   });
 };
 
 /**
- * Synthesizes MP3 + WordBoundary events over Edge Read Aloud V2 WebSocket using edge-tts-universal DRM tokens.
+ * Backward-compatible helper alias.
+ */
+export const buildCharWeightedWordTimings = (text, durationSec) =>
+  alignNarrationWordTimings([], text, durationSec);
+
+/**
+ * Synthesizes MP3 + WordBoundary events over Edge Read Aloud V2 WebSocket.
  * @param {object} params
  * @param {string} params.text
  * @param {string} params.voice
  * @param {string} params.rate
+ * @param {string} params.pitch
  * @returns {Promise<{ audioBuffer: Buffer, wordTimings: Array<{ word: string, startSec: number, endSec: number }> }>}
  */
-const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate }) => {
+const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate, pitch }) => {
   const secMsGec = await IsomorphicDRM.generateSecMsGec();
   const connectionId = randomBytes(16).toString('hex');
   const wssUrl =
@@ -199,7 +268,7 @@ const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate }) => {
       const ssml =
         `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>` +
         `<voice name='${formatSsmlVoiceName(voice)}'>` +
-        `<prosody pitch='+0Hz' rate='${rate}' volume='+0%'>${escapeXml(text)}</prosody>` +
+        `<prosody pitch='${pitch}' rate='${rate}' volume='+0%'>${escapeXml(text)}</prosody>` +
         `</voice></speak>`;
 
       const ssmlMsg =
@@ -217,9 +286,7 @@ const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate }) => {
         if (data.length > 2) {
           const headerLen = data.readUInt16BE(0);
           const payload = data.subarray(headerLen + 2);
-          if (payload.length > 0) {
-            audioChunks.push(payload);
-          }
+          if (payload.length > 0) audioChunks.push(payload);
         }
         return;
       }
@@ -237,9 +304,8 @@ const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate }) => {
             if (meta.Type === 'WordBoundary' && meta.Data) {
               const offset = Number(meta.Data.Offset) || 0;
               const duration = Number(meta.Data.Duration) || 0;
-              const wordText = meta.Data.text?.Text || '';
               wordTimings.push({
-                word: wordText,
+                word: meta.Data.text?.Text || '',
                 startSec: offset / 1e7,
                 endSec: (offset + duration) / 1e7,
               });
@@ -259,23 +325,16 @@ const synthesizeViaEdgeV2WebSocket = async ({ text, voice, rate }) => {
     });
     ws.on('error', finishError);
     ws.on('close', () => {
-      if (!settled) {
-        finishSuccess();
-      }
+      if (!settled) finishSuccess();
     });
   });
 };
 
 /**
  * Fallback wrapper calling `edge-tts-universal`'s IsomorphicEdgeTTS directly with a strict timeout.
- * @param {object} params
- * @param {string} params.text
- * @param {string} params.voice
- * @param {string} params.rate
- * @returns {Promise<{ audioBuffer: Buffer, wordTimings: Array<{ word: string, startSec: number, endSec: number }> }>}
  */
-const synthesizeViaUniversalFallback = async ({ text, voice, rate }) => {
-  const tts = new IsomorphicEdgeTTS(text, formatSsmlVoiceName(voice), { rate });
+const synthesizeViaUniversalFallback = async ({ text, voice, rate, pitch }) => {
+  const tts = new IsomorphicEdgeTTS(text, formatSsmlVoiceName(voice), { rate, pitch });
   const timeoutPromise = new Promise((_, reject) =>
     setTimeout(() => reject(new Error('IsomorphicEdgeTTS timed out')), 12000)
   );
@@ -290,16 +349,61 @@ const synthesizeViaUniversalFallback = async ({ text, voice, rate }) => {
 };
 
 /**
- * Synthesizes TTS audio + aligned word timestamps for a single scene.
+ * Trims dead leading/trailing silence and normalizes loudness via FFmpeg so scene transitions feel tight & punchy.
+ * @param {string} rawPath
+ * @param {string} processedPath
+ * @returns {Promise<number>} Exact post-trim probed duration in seconds
+ */
+const polishSceneAudioWithFfmpeg = async (rawPath, processedPath) => {
+  try {
+    await execa('ffmpeg', [
+      '-y',
+      '-i', rawPath,
+      '-af', SILENCE_AND_LOUDNORM_FILTER,
+      '-ar', '44100',
+      '-ac', '1',
+      '-c:a', 'libmp3lame',
+      '-b:a', '128k',
+      processedPath,
+    ]);
+    const trimmedProbe = await MediaService.probeVideo(processedPath);
+    if (Number(trimmedProbe?.duration) >= 0.5) {
+      return Number(Number(trimmedProbe.duration).toFixed(3));
+    }
+  } catch (err) {
+    logger.warn(`[AiReelsTTS] FFmpeg silence trim fallback (${err.message})`);
+  }
+
+  // Fallback: normalize loudness only without silence trim if audio was unusually short
+  await execa('ffmpeg', [
+    '-y',
+    '-i', rawPath,
+    '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+    '-ar', '44100',
+    '-ac', '1',
+    '-c:a', 'libmp3lame',
+    '-b:a', '128k',
+    processedPath,
+  ]);
+  const probe = await MediaService.probeVideo(processedPath);
+  return Number(Math.max(1.0, Number(probe?.duration) || 2.5).toFixed(3));
+};
+
+/**
+ * Synthesizes TTS audio from `ttsText || narration`, polishes via FFmpeg, re-probes duration,
+ * and aligns word timings cleanly to Roman `narration`.
  * @param {object} params
  * @param {string} params.narration
+ * @param {string} [params.ttsText]
  * @param {string} params.voiceName
- * @param {string} params.rate
+ * @param {{ rate: string, pitch: string }} params.prosody
  * @param {string} params.workDir
  * @param {number} params.sceneNumber
- * @returns {Promise<{ audioPath: string, audioFilename: string, durationSec: number, wordTimings: Array<{ word: string, startSec: number, endSec: number }> }>}
+ * @returns {Promise<{ audioPath: string, audioFilename: string, durationSec: number, wordTimings: Array<object> }>}
  */
-const synthesizeSingleScene = async ({ narration, voiceName, rate, workDir, sceneNumber }) => {
+const synthesizeSingleScene = async ({ narration, ttsText, voiceName, prosody, workDir, sceneNumber }) => {
+  const spokenInput = (ttsText && ttsText.trim()) || narration;
+  const rawPath = path.join(workDir, `raw_tts_${sceneNumber}.mp3`);
   const audioFilename = `tts_${sceneNumber}.mp3`;
   const audioPath = path.join(workDir, audioFilename);
 
@@ -308,22 +412,31 @@ const synthesizeSingleScene = async ({ narration, voiceName, rate, workDir, scen
 
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
-      synthesis = await synthesizeViaEdgeV2WebSocket({ text: narration, voice: voiceName, rate });
+      synthesis = await synthesizeViaEdgeV2WebSocket({
+        text: spokenInput,
+        voice: voiceName,
+        rate: prosody.rate,
+        pitch: prosody.pitch,
+      });
       break;
     } catch (err) {
       lastError = err;
       logger.warn(`[AiReelsTTS] Scene ${sceneNumber} V2 attempt ${attempt} failed: ${err.message}`);
       if (attempt < 4) {
-        const is429 = /429|503|timeout/i.test(err.message);
-        const backoffMs = is429 ? attempt * 1800 : 800;
-        await new Promise((r) => setTimeout(r, backoffMs));
+        const isTransient = /429|503|timeout/i.test(err.message);
+        await new Promise((r) => setTimeout(r, isTransient ? attempt * 1800 : 800));
       }
     }
   }
 
   if (!synthesis) {
     try {
-      synthesis = await synthesizeViaUniversalFallback({ text: narration, voice: voiceName, rate });
+      synthesis = await synthesizeViaUniversalFallback({
+        text: spokenInput,
+        voice: voiceName,
+        rate: prosody.rate,
+        pitch: prosody.pitch,
+      });
     } catch (fallbackErr) {
       throw new AppError(
         `Edge TTS synthesis failed for scene ${sceneNumber}: ${lastError?.message || fallbackErr.message}`,
@@ -333,26 +446,28 @@ const synthesizeSingleScene = async ({ narration, voiceName, rate, workDir, scen
     }
   }
 
-  fs.writeFileSync(audioPath, synthesis.audioBuffer);
+  fs.writeFileSync(rawPath, synthesis.audioBuffer);
 
-  const probe = await MediaService.probeVideo(audioPath);
-  const fallbackEstDur = Math.max(2.5, narration.split(/\s+/).filter(Boolean).length / 2.4);
-  const durationSec = Number(Math.max(2.0, Number(probe?.duration) || fallbackEstDur).toFixed(3));
-  const wordTimings = normalizeWordTimings(synthesis.wordTimings, narration, durationSec);
+  try {
+    const durationSec = await polishSceneAudioWithFfmpeg(rawPath, audioPath);
+    const wordTimings = alignNarrationWordTimings(synthesis.wordTimings, narration, durationSec);
 
-  return {
-    audioPath,
-    audioFilename,
-    durationSec,
-    wordTimings,
-  };
+    return {
+      audioPath,
+      audioFilename,
+      durationSec,
+      wordTimings,
+    };
+  } finally {
+    cleanupFiles([rawPath]);
+  }
 };
 
 /**
- * Generates MP3 voiceovers and word-boundary timestamps for every scene using free Edge Neural TTS.
+ * Generates polished, tight-paced MP3 voiceovers and Roman caption word-timings for all scenes.
  * @param {object} params
  * @param {Array<object>} params.scenes
- * @param {string} [params.voiceName='hi-IN-MadhurNeural']
+ * @param {string} [params.voiceName='en-US-AndrewMultilingualNeural']
  * @param {string} [params.voiceStyle='energetic']
  * @param {string} params.workDir
  * @param {function} [params.onLog]
@@ -360,30 +475,31 @@ const synthesizeSingleScene = async ({ narration, voiceName, rate, workDir, scen
  */
 export const generateAllScenesVoiceover = async ({
   scenes,
-  voiceName = 'hi-IN-MadhurNeural',
+  voiceName = 'en-US-AndrewMultilingualNeural',
   voiceStyle = 'energetic',
   workDir,
   onLog,
 }) => {
-  const rate = resolveEffectiveRate(voiceName, voiceStyle);
+  const prosody = resolveEffectiveProsody(voiceName, voiceStyle);
   const results = [];
 
   for (let idx = 0; idx < scenes.length; idx++) {
+    const scene = scenes[idx];
     const res = await synthesizeSingleScene({
-      narration: scenes[idx].narration,
+      narration: scene.narration,
+      ttsText: scene.ttsText,
       voiceName,
-      rate,
+      prosody,
       workDir,
       sceneNumber: idx + 1,
     });
     if (onLog) {
       onLog(
-        `Voiceover scene ${idx + 1}/${scenes.length}: ${res.durationSec.toFixed(1)}s · ${res.wordTimings.length} synced words (${voiceName})`
+        `Voiceover scene ${idx + 1}/${scenes.length}: ${res.durationSec.toFixed(2)}s trimmed · ${res.wordTimings.length} synced captions (${voiceName} @ ${prosody.rate})`
       );
     }
     results.push(res);
 
-    // Polite pacing prevents Edge TTS WebSocket 429 burst throttling on multi-scene reels
     if (idx < scenes.length - 1) {
       await new Promise((r) => setTimeout(r, 350));
     }

@@ -1,0 +1,2 @@
+# Place optional bgm.mp3 (background ambient music) and whoosh.mp3 (scene transition SFX) here.
+# Remotion ExplainerVideo automatically detects them if present and gracefully skips if missing.

@@ -35,10 +35,20 @@ const SceneStage = ({ motionPlan, localFrame, theme }) => {
   }
 };
 
-const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captions, showProgressBar }) => {
+const SceneFrame = ({
+  scene,
+  sceneIndex,
+  totalScenes,
+  sceneFrames,
+  theme,
+  captions,
+  showProgressBar,
+  whooshUrl,
+}) => {
   const localFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const plan = scene.motionPlan || {};
+  const isLight = Boolean(theme.isLight);
 
   const headerEnter = spring({
     frame: localFrame,
@@ -52,9 +62,19 @@ const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captio
     config: { damping: 16, stiffness: 120 },
   });
 
+  const pillBg = theme.pillBg || `${theme.accentPrimary}1F`;
+  const pillText = theme.pillText || theme.accentPrimary;
+  const pillBorder = isLight ? `${theme.accentPrimary}38` : `${theme.accentPrimary}66`;
+
+  const takeawayBg = isLight ? '#FFF7ED' : `${theme.accentSecondary}16`;
+  const takeawayBorder = isLight ? '#FDBA74' : `${theme.accentSecondary}55`;
+
   return (
     <AbsoluteFill>
       {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}
+      {whooshUrl ? (
+        <Audio src={whooshUrl} volume={0.18} onError={() => {}} />
+      ) : null}
 
       {showProgressBar && (
         <ProgressBar
@@ -89,9 +109,9 @@ const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captio
             gap: 10,
             padding: '8px 18px',
             borderRadius: 999,
-            backgroundColor: `${theme.accentPrimary}1F`,
-            border: `1.5px solid ${theme.accentPrimary}66`,
-            boxShadow: `0 0 22px ${theme.accentPrimary}26`,
+            backgroundColor: pillBg,
+            border: `1.5px solid ${pillBorder}`,
+            boxShadow: isLight ? 'none' : `0 0 22px ${theme.accentPrimary}26`,
           }}
         >
           <span
@@ -100,7 +120,7 @@ const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captio
               height: 9,
               borderRadius: 999,
               backgroundColor: theme.accentPrimary,
-              boxShadow: `0 0 12px ${theme.accentPrimary}`,
+              boxShadow: isLight ? 'none' : `0 0 12px ${theme.accentPrimary}`,
             }}
           />
           <span
@@ -109,7 +129,7 @@ const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captio
               fontSize: 21,
               fontWeight: 700,
               letterSpacing: '0.12em',
-              color: theme.accentPrimary,
+              color: pillText,
               textTransform: 'uppercase',
             }}
           >
@@ -126,7 +146,7 @@ const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captio
             lineHeight: 1.12,
             letterSpacing: '-0.02em',
             color: theme.textPrimary,
-            textShadow: '0 6px 24px rgba(0, 0, 0, 0.6)',
+            textShadow: isLight ? 'none' : '0 6px 24px rgba(0, 0, 0, 0.6)',
           }}
         >
           {plan.headline}
@@ -155,8 +175,9 @@ const SceneFrame = ({ scene, sceneIndex, totalScenes, sceneFrames, theme, captio
             style={{
               padding: '16px 24px',
               borderRadius: 16,
-              backgroundColor: `${theme.accentSecondary}16`,
-              border: `1.5px solid ${theme.accentSecondary}55`,
+              backgroundColor: takeawayBg,
+              border: `1.5px solid ${takeawayBorder}`,
+              boxShadow: isLight ? '0 6px 18px rgba(15, 23, 42, 0.05)' : 'none',
               display: 'flex',
               alignItems: 'center',
               gap: 14,
@@ -204,9 +225,12 @@ export const ExplainerVideo = ({
   scenes = [],
   captions = true,
   showProgressBar = true,
+  bgmUrl = null,
+  whooshUrl = null,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const isLight = Boolean(theme.isLight);
 
   const timeline = useMemo(() => {
     let cursor = 0;
@@ -218,8 +242,10 @@ export const ExplainerVideo = ({
     });
   }, [scenes, fps]);
 
-  // Subtle ambient background drift
   const gridShiftY = interpolate(frame % 180, [0, 180], [0, 64]);
+  const gridLineColor = theme.gridColor || `${theme.cardBorder || theme.border}66`;
+  const glowPrimary = theme.ambientGlow || `${theme.accentPrimary}26`;
+  const glowSecondary = isLight ? 'rgba(234, 88, 12, 0.06)' : `${theme.accentSecondary}20`;
 
   return (
     <AbsoluteFill
@@ -229,15 +255,20 @@ export const ExplainerVideo = ({
         overflow: 'hidden',
       }}
     >
-      {/* Animated Tech Grid Background */}
+      {/* Optional Ambient Background Music Loop */}
+      {bgmUrl ? (
+        <Audio src={bgmUrl} loop volume={0.08} onError={() => {}} />
+      ) : null}
+
+      {/* Subtle Animated Tech Grid Background */}
       <div
         style={{
           position: 'absolute',
           inset: -80,
-          backgroundImage: `linear-gradient(${theme.border}66 1px, transparent 1px), linear-gradient(90deg, ${theme.border}66 1px, transparent 1px)`,
+          backgroundImage: `linear-gradient(${gridLineColor} 1px, transparent 1px), linear-gradient(90deg, ${gridLineColor} 1px, transparent 1px)`,
           backgroundSize: '64px 64px',
           transform: `translateY(${gridShiftY}px)`,
-          opacity: 0.45,
+          opacity: isLight ? 1 : 0.45,
         }}
       />
 
@@ -250,7 +281,7 @@ export const ExplainerVideo = ({
           width: 780,
           height: 780,
           borderRadius: 999,
-          background: `radial-gradient(circle, ${theme.accentPrimary}26 0%, transparent 65%)`,
+          background: `radial-gradient(circle, ${glowPrimary} 0%, transparent 65%)`,
           pointerEvents: 'none',
         }}
       />
@@ -262,7 +293,7 @@ export const ExplainerVideo = ({
           width: 820,
           height: 820,
           borderRadius: 999,
-          background: `radial-gradient(circle, ${theme.accentSecondary}20 0%, transparent 65%)`,
+          background: `radial-gradient(circle, ${glowSecondary} 0%, transparent 65%)`,
           pointerEvents: 'none',
         }}
       />
@@ -282,6 +313,7 @@ export const ExplainerVideo = ({
             theme={theme}
             captions={captions}
             showProgressBar={showProgressBar}
+            whooshUrl={whooshUrl}
           />
         </Sequence>
       ))}

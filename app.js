@@ -2,6 +2,10 @@ import express from 'express';
 import helmet from 'helmet';
 import compression from 'compression';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Core Middlewares & Configurations
 import { env } from './src/config/env.js';
@@ -63,6 +67,7 @@ const staticOptions = {
 
 app.use('/output', express.static(env.OUTPUT_DIR, staticOptions));
 app.use('/videos', express.static(env.OUTPUT_DIR, staticOptions));
+app.use('/audio', express.static(path.resolve(__dirname, 'public', 'audio'), staticOptions));
 app.use('/thumbnails', express.static(path.join(env.OUTPUT_DIR, 'thumbnails'), staticOptions));
 app.get(['/thumbnails', '/thumbnails/'], (req, res) => {
   res.json({ success: true, message: 'Thumbnails static endpoint active' });

@@ -6,6 +6,9 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 5);
   const compact = items.length >= 4;
+  const isLight = Boolean(theme.isLight);
+  const cardBorder = theme.cardBorder || theme.border;
+  const cardShadow = theme.cardShadow || '0 14px 34px rgba(0, 0, 0, 0.45)';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 16 : 22, width: '100%' }}>
@@ -27,8 +30,8 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
               padding: compact ? '20px 24px' : '24px 28px',
               borderRadius: 22,
               backgroundColor: theme.cardBg,
-              border: `1.5px solid ${accent}55`,
-              boxShadow: `0 14px 34px rgba(0, 0, 0, 0.45)`,
+              border: `1.5px solid ${isLight ? cardBorder : `${accent}55`}`,
+              boxShadow: cardShadow,
               transform: `scale(${0.92 + enter * 0.08}) translateY(${(1 - enter) * 20}px)`,
               opacity: enter,
             }}
@@ -38,7 +41,7 @@ export const RecapScene = ({ motionPlan, frame, theme }) => {
                 width: compact ? 52 : 60,
                 height: compact ? 52 : 60,
                 borderRadius: 999,
-                backgroundColor: `${accent}24`,
+                backgroundColor: isLight ? `${accent}16` : `${accent}24`,
                 border: `2px solid ${accent}`,
                 display: 'flex',
                 alignItems: 'center',

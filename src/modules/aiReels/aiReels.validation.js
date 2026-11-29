@@ -45,12 +45,26 @@ export const motionPlanSchema = z.object({
   headline: z.string().trim().min(1).max(120),
   takeaway: z.string().trim().max(140).optional().default(''),
   connectorLabel: z.string().trim().max(40).optional().default(''),
-  items: z.array(motionItemSchema).min(2).max(5),
-});
+  items: z.array(motionItemSchema).min(2).max(5).optional(),
+  problemItems: z.array(motionItemSchema).min(1).max(4).optional(),
+  solutionItems: z.array(motionItemSchema).min(1).max(4).optional(),
+}).refine(
+  (plan) =>
+    (Array.isArray(plan.items) && plan.items.length >= 2) ||
+    (Array.isArray(plan.problemItems) &&
+      plan.problemItems.length >= 1 &&
+      Array.isArray(plan.solutionItems) &&
+      plan.solutionItems.length >= 1),
+  {
+    message: 'Motion plan requires at least 2 items or problemItems + solutionItems',
+    path: ['items'],
+  }
+);
 
 export const sceneSchema = z.object({
   index: z.coerce.number().int().min(1).optional(),
   narration: z.string().trim().min(1, 'Scene narration cannot be empty').max(800),
+  ttsText: optionalString,
   targetSeconds: z.coerce.number().min(3).max(20).default(8),
   motionPlan: motionPlanSchema.optional(),
 });
@@ -70,7 +84,7 @@ export const generateReelSchema = z.object({
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   mode: z.enum([AI_REELS_MODES.TECH_EXPLAINER]).default(AI_REELS_MODES.TECH_EXPLAINER),
   visualStyle: z.enum(visualStyleKeys).default('dark_tech'),
-  voiceName: z.string().trim().default('hi-IN-MadhurNeural'),
+  voiceName: z.string().trim().default('en-US-AndrewMultilingualNeural'),
   voiceStyle: z.enum(['energetic', 'storytelling', 'suspense', 'calm']).default('energetic'),
   captions: z.boolean().default(true),
   showProgressBar: z.boolean().default(true),

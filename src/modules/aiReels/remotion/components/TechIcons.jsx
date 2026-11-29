@@ -1,21 +1,23 @@
 import React from 'react';
 
 /**
- * Resolves hex accent color for scene items while respecting the active dark theme.
+ * Resolves high-contrast hex accent color for scene items while respecting light vs dark themes.
  */
 export const resolveAccentColor = (accent = 'cyan', theme = {}) => {
+  const isLight = Boolean(theme.isLight);
+
   switch (accent) {
     case 'amber':
-      return '#F59E0B';
+      return isLight ? '#EA580C' : '#F59E0B';
     case 'emerald':
-      return '#10B981';
+      return isLight ? '#059669' : '#10B981';
     case 'red':
-      return '#EF4444';
+      return isLight ? '#DC2626' : '#EF4444';
     case 'violet':
-      return '#A855F7';
+      return isLight ? '#7C3AED' : '#A855F7';
     case 'cyan':
     default:
-      return theme.accentPrimary || '#38BDF8';
+      return theme.accentPrimary || (isLight ? '#2563EB' : '#38BDF8');
   }
 };
 

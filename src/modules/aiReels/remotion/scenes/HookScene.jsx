@@ -5,6 +5,9 @@ import { TechIcon, resolveAccentColor } from '../components/TechIcons.jsx';
 export const HookScene = ({ motionPlan, frame, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 4);
+  const isLight = Boolean(theme.isLight);
+  const cardBorder = theme.cardBorder || theme.border;
+  const cardShadow = theme.cardShadow || '0 12px 32px rgba(0,0,0,0.4)';
 
   const heroEnter = spring({
     frame,
@@ -12,7 +15,7 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
     config: { damping: 14, stiffness: 120 },
   });
 
-  const glowPulse = interpolate(Math.sin(frame / 10), [-1, 1], [0.22, 0.45]);
+  const glowPulse = interpolate(Math.sin(frame / 10), [-1, 1], [0.16, 0.36]);
 
   return (
     <div
@@ -31,7 +34,9 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
           borderRadius: 28,
           backgroundColor: theme.cardBg,
           border: `2px solid ${theme.accentPrimary}`,
-          boxShadow: `0 24px 60px rgba(0,0,0,0.55), 0 0 46px rgba(56, 189, 248, ${glowPulse})`,
+          boxShadow: isLight
+            ? `0 16px 40px rgba(15, 23, 42, 0.10), 0 0 28px rgba(37, 99, 235, 0.10)`
+            : `0 24px 60px rgba(0,0,0,0.55), 0 0 46px rgba(56, 189, 248, ${glowPulse})`,
           transform: `translateY(${(1 - heroEnter) * 40}px) scale(${0.94 + heroEnter * 0.06})`,
           opacity: heroEnter,
           overflow: 'hidden',
@@ -54,8 +59,8 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
               width: 72,
               height: 72,
               borderRadius: 20,
-              backgroundColor: `${theme.accentPrimary}1F`,
-              border: `1.5px solid ${theme.accentPrimary}55`,
+              backgroundColor: isLight ? `${theme.accentPrimary}14` : `${theme.accentPrimary}1F`,
+              border: `1.5px solid ${theme.accentPrimary}${isLight ? '38' : '55'}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -72,8 +77,8 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
               letterSpacing: '0.12em',
               padding: '10px 18px',
               borderRadius: 999,
-              backgroundColor: `${theme.accentSecondary}22`,
-              border: `1px solid ${theme.accentSecondary}66`,
+              backgroundColor: isLight ? `${theme.accentSecondary}16` : `${theme.accentSecondary}22`,
+              border: `1px solid ${theme.accentSecondary}${isLight ? '44' : '66'}`,
               color: theme.accentSecondary,
               textTransform: 'uppercase',
             }}
@@ -127,8 +132,8 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
                 padding: '24px 28px',
                 borderRadius: 22,
                 backgroundColor: theme.cardBg,
-                border: `1.5px solid ${itemAccent}44`,
-                boxShadow: `0 12px 32px rgba(0,0,0,0.4)`,
+                border: `1.5px solid ${isLight ? cardBorder : `${itemAccent}44`}`,
+                boxShadow: cardShadow,
                 transform: `translateY(${(1 - cardEnter) * 32}px)`,
                 opacity: cardEnter,
               }}
@@ -138,8 +143,8 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
                   width: 60,
                   height: 60,
                   borderRadius: 16,
-                  backgroundColor: `${itemAccent}1F`,
-                  border: `1px solid ${itemAccent}55`,
+                  backgroundColor: isLight ? `${itemAccent}14` : `${itemAccent}1F`,
+                  border: `1px solid ${itemAccent}${isLight ? '38' : '55'}`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -168,7 +173,7 @@ export const HookScene = ({ motionPlan, frame, theme }) => {
                     fontWeight: 700,
                     padding: '7px 14px',
                     borderRadius: 10,
-                    backgroundColor: `${itemAccent}22`,
+                    backgroundColor: isLight ? `${itemAccent}18` : `${itemAccent}22`,
                     color: itemAccent,
                     textTransform: 'uppercase',
                     flexShrink: 0,

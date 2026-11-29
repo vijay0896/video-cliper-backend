@@ -28,6 +28,7 @@ const groupWordPhrases = (wordTimings = []) => {
 export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
   const { fps } = useVideoConfig();
   const currentSec = localFrame / fps;
+  const isLight = Boolean(theme.isLight);
 
   const phrases = useMemo(() => groupWordPhrases(wordTimings), [wordTimings]);
   if (phrases.length === 0) return null;
@@ -48,6 +49,14 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
     fps,
     config: { damping: 14, stiffness: 180 },
   });
+
+  const pillBg = theme.captionPillBg || 'rgba(8, 12, 22, 0.90)';
+  const baseText = theme.captionText || theme.textPrimary || '#F8FAFC';
+  const activeColor = theme.captionHighlight || theme.accentSecondary || '#FACC15';
+  const pillBorder = isLight ? 'rgba(15, 23, 42, 0.25)' : (theme.cardBorder || theme.border);
+  const pillShadow = isLight
+    ? '0 16px 36px rgba(15, 23, 42, 0.22)'
+    : `0 18px 42px rgba(0, 0, 0, 0.6), 0 0 24px ${theme.accentPrimary}22`;
 
   return (
     <div
@@ -71,9 +80,9 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
           gap: '12px 22px',
           padding: '18px 30px',
           borderRadius: 22,
-          backgroundColor: 'rgba(8, 12, 22, 0.86)',
-          border: `1.5px solid ${theme.border}`,
-          boxShadow: `0 18px 42px rgba(0, 0, 0, 0.6), 0 0 24px ${theme.accentPrimary}22`,
+          backgroundColor: pillBg,
+          border: `1.5px solid ${pillBorder}`,
+          boxShadow: pillShadow,
           transform: `scale(${0.95 + pop * 0.05})`,
           maxWidth: 960,
         }}
@@ -100,10 +109,10 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
                 lineHeight: 1.15,
                 textTransform: 'uppercase',
                 letterSpacing: '0.02em',
-                color: isSpoken ? theme.accentSecondary : theme.textPrimary,
+                color: isSpoken ? activeColor : baseText,
                 textShadow: isSpoken
-                  ? `0 0 22px ${theme.accentSecondary}88, 0 4px 12px rgba(0,0,0,0.9)`
-                  : '0 3px 10px rgba(0,0,0,0.85)',
+                  ? `0 0 20px ${activeColor}66, 0 4px 12px rgba(0,0,0,0.7)`
+                  : '0 2px 8px rgba(0,0,0,0.65)',
                 transform: isSpoken ? `scale(${1 + wordSpring * 0.06})` : 'scale(1)',
                 transformOrigin: 'center center',
                 display: 'inline-block',

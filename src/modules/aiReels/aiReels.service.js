@@ -198,7 +198,7 @@ export class AiReelsService {
       durationSeconds = 45,
       mode = AI_REELS_MODES.TECH_EXPLAINER,
       visualStyle = 'dark_tech',
-      voiceName = 'hi-IN-MadhurNeural',
+      voiceName = 'en-US-AndrewMultilingualNeural',
       voiceStyle = 'energetic',
       captions = true,
       showProgressBar = true,

@@ -7,8 +7,10 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
   const items = (motionPlan.items || []).slice(0, 4);
   const connectorText = motionPlan.connectorLabel || 'FLOWS TO';
   const compact = items.length >= 4;
+  const isLight = Boolean(theme.isLight);
+  const cardBorder = theme.cardBorder || theme.border;
+  const cardShadow = theme.cardShadow || '0 16px 36px rgba(0, 0, 0, 0.45)';
 
-  // Looping 0..1 packet progress for live animated flow dots
   const packetLoop = (frame % 42) / 42;
 
   return (
@@ -35,8 +37,8 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
                 padding: compact ? '20px 24px' : '26px 28px',
                 borderRadius: 22,
                 backgroundColor: theme.cardBg,
-                border: `1.5px solid ${accent}55`,
-                boxShadow: `0 16px 36px rgba(0, 0, 0, 0.45), 0 0 24px ${accent}1A`,
+                border: `1.5px solid ${isLight ? cardBorder : `${accent}55`}`,
+                boxShadow: isLight ? cardShadow : `${cardShadow}, 0 0 24px ${accent}1A`,
                 transform: `translateY(${(1 - enter) * 28}px) scale(${0.95 + enter * 0.05})`,
                 opacity: enter,
               }}
@@ -46,8 +48,8 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
                   width: compact ? 58 : 66,
                   height: compact ? 58 : 66,
                   borderRadius: 16,
-                  backgroundColor: `${accent}20`,
-                  border: `1.5px solid ${accent}66`,
+                  backgroundColor: isLight ? `${accent}14` : `${accent}20`,
+                  border: `1.5px solid ${accent}${isLight ? '40' : '66'}`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -76,8 +78,8 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
                     fontWeight: 700,
                     padding: '6px 14px',
                     borderRadius: 10,
-                    backgroundColor: `${accent}22`,
-                    border: `1px solid ${accent}55`,
+                    backgroundColor: isLight ? `${accent}16` : `${accent}22`,
+                    border: `1px solid ${accent}${isLight ? '38' : '55'}`,
                     color: accent,
                     textTransform: 'uppercase',
                     flexShrink: 0,
@@ -115,11 +117,10 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
                     strokeWidth="3"
                     strokeDasharray="8 7"
                     strokeDashoffset={-(frame * 1.6)}
-                    strokeOpacity="0.65"
+                    strokeOpacity={isLight ? '0.75' : '0.65'}
                   />
                 </svg>
 
-                {/* Moving Data Packet Dot */}
                 <div
                   style={{
                     position: 'absolute',
@@ -130,7 +131,7 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
                     marginLeft: -7,
                     borderRadius: 999,
                     backgroundColor: theme.accentSecondary,
-                    boxShadow: `0 0 18px ${theme.accentSecondary}`,
+                    boxShadow: isLight ? `0 0 12px ${theme.accentSecondary}88` : `0 0 18px ${theme.accentSecondary}`,
                   }}
                 />
 
@@ -145,9 +146,10 @@ export const ArchitectureFlowScene = ({ motionPlan, frame, theme }) => {
                       letterSpacing: '0.1em',
                       padding: '4px 12px',
                       borderRadius: 999,
-                      backgroundColor: theme.bg,
-                      border: `1px solid ${theme.border}`,
+                      backgroundColor: isLight ? theme.cardBg : theme.bg,
+                      border: `1px solid ${cardBorder}`,
                       color: theme.accentPrimary,
+                      boxShadow: isLight ? '0 4px 12px rgba(15,23,42,0.06)' : 'none',
                       textTransform: 'uppercase',
                     }}
                   >

@@ -5,6 +5,9 @@ import { TechIcon, resolveAccentColor } from '../components/TechIcons.jsx';
 export const LookupTableScene = ({ motionPlan, frame, theme }) => {
   const { fps } = useVideoConfig();
   const items = (motionPlan.items || []).slice(0, 5);
+  const isLight = Boolean(theme.isLight);
+  const cardBorder = theme.cardBorder || theme.border;
+  const cardShadow = theme.cardShadow || '0 22px 50px rgba(0, 0, 0, 0.55)';
 
   const containerEnter = spring({
     frame,
@@ -12,7 +15,6 @@ export const LookupTableScene = ({ motionPlan, frame, theme }) => {
     config: { damping: 16, stiffness: 120 },
   });
 
-  // Cycle active highlighted row gently as scene plays
   const activeStep = Math.min(
     items.length - 1,
     Math.floor(Math.max(0, frame - 10) / 22) % Math.max(1, items.length)
@@ -24,8 +26,8 @@ export const LookupTableScene = ({ motionPlan, frame, theme }) => {
         width: '100%',
         borderRadius: 24,
         backgroundColor: theme.cardBg,
-        border: `1.5px solid ${theme.border}`,
-        boxShadow: '0 22px 50px rgba(0, 0, 0, 0.55)',
+        border: `1.5px solid ${cardBorder}`,
+        boxShadow: cardShadow,
         overflow: 'hidden',
         transform: `translateY(${(1 - containerEnter) * 32}px)`,
         opacity: containerEnter,
@@ -38,13 +40,14 @@ export const LookupTableScene = ({ motionPlan, frame, theme }) => {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '18px 26px',
-          backgroundColor: 'rgba(255, 255, 255, 0.03)',
-          borderBottom: `1px solid ${theme.border}`,
+          backgroundColor: isLight ? '#F1F5F9' : 'rgba(255, 255, 255, 0.03)',
+          borderBottom: `1px solid ${cardBorder}`,
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
           fontSize: 20,
           letterSpacing: '0.1em',
           color: theme.textMuted,
           textTransform: 'uppercase',
+          fontWeight: isLight ? 700 : 500,
         }}
       >
         <span>KEY / RECORD</span>
@@ -70,9 +73,9 @@ export const LookupTableScene = ({ motionPlan, frame, theme }) => {
                 alignItems: 'center',
                 gap: 18,
                 padding: items.length >= 4 ? '20px 26px' : '24px 26px',
-                borderBottom: idx < items.length - 1 ? `1px solid ${theme.border}` : 'none',
-                backgroundColor: isHighlighted ? `${accent}18` : 'transparent',
-                boxShadow: isHighlighted ? `inset 5px 0 0 ${accent}` : 'none',
+                borderBottom: idx < items.length - 1 ? `1px solid ${cardBorder}` : 'none',
+                backgroundColor: isHighlighted ? `${accent}${isLight ? '12' : '18'}` : 'transparent',
+                boxShadow: isHighlighted ? `inset 6px 0 0 ${accent}` : 'none',
                 opacity: rowEnter,
               }}
             >
@@ -81,7 +84,7 @@ export const LookupTableScene = ({ motionPlan, frame, theme }) => {
                   width: 48,
                   height: 48,
                   borderRadius: 12,
-                  backgroundColor: `${accent}1F`,
+                  backgroundColor: isLight ? `${accent}14` : `${accent}1F`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -116,8 +119,8 @@ export const LookupTableScene = ({ motionPlan, frame, theme }) => {
                   fontWeight: 700,
                   padding: '6px 14px',
                   borderRadius: 8,
-                  backgroundColor: isHighlighted ? accent : `${accent}20`,
-                  color: isHighlighted ? theme.bg : accent,
+                  backgroundColor: isHighlighted ? accent : `${accent}1C`,
+                  color: isHighlighted ? (isLight ? '#FFFFFF' : theme.bg) : accent,
                   textTransform: 'uppercase',
                   flexShrink: 0,
                 }}

@@ -16,6 +16,19 @@ import { AI_REELS_PROGRESS, VISUAL_STYLES } from './aiReels.constants.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REMOTION_ENTRY = path.resolve(__dirname, 'remotion', 'index.js');
+const PUBLIC_AUDIO_DIR = path.resolve(__dirname, '..', '..', '..', 'public', 'audio');
+
+/**
+ * Resolves optional local HTTP URLs for ambient BGM and scene transition SFX if files exist in public/audio/.
+ */
+const resolveOptionalAudioAssets = () => {
+  const bgmExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'bgm.mp3'));
+  const whooshExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'whoosh.mp3'));
+  return {
+    bgmUrl: bgmExists ? `http://127.0.0.1:${env.PORT}/audio/bgm.mp3` : null,
+    whooshUrl: whooshExists ? `http://127.0.0.1:${env.PORT}/audio/whoosh.mp3` : null,
+  };
+};
 
 let cachedBundlePath = null;
 let pendingBundlePromise = null;
@@ -101,11 +114,15 @@ export const renderExplainerReel = async ({
       motionPlan: scene.motionPlan,
     }));
 
+    const { bgmUrl, whooshUrl } = resolveOptionalAudioAssets();
+
     const inputProps = {
       title: title || 'Tech Explainer Reel',
       theme,
       captions: Boolean(captions),
       showProgressBar: Boolean(showProgressBar),
+      bgmUrl,
+      whooshUrl,
       scenes: remotionScenes,
     };
 
