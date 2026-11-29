@@ -12,10 +12,16 @@ import { getSceneDurationFrames } from './stagger.js';
 import { IsometricWorld } from './isometric/IsometricWorld.jsx';
 import { FloatingHudLayer } from './isometric/FloatingHudLayer.jsx';
 
-const clampZoom = (val, fallback = 1.16) => {
+const clampZoom = (val, fallback = 1.15) => {
   const num = Number(val);
   if (!Number.isFinite(num) || num <= 0) return fallback;
-  return Math.max(1.12, Math.min(1.48, num));
+  return Math.max(1.02, Math.min(2.2, num));
+};
+
+const clampAzimuth = (val, fallback = 0) => {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(-25, Math.min(25, num));
 };
 
 export const IsometricExplainerVideo = ({
@@ -60,22 +66,29 @@ export const IsometricExplainerVideo = ({
   const camSpring = spring({
     frame: localFrame,
     fps,
-    config: { damping: 18, stiffness: 70 },
+    config: { damping: 18, stiffness: 68 },
   });
 
-  const activeFocus = entitiesById.get(activeEntry?.scene?.dioramaPlan?.focusEntityId);
-  const prevFocus = entitiesById.get(prevEntry?.scene?.dioramaPlan?.focusEntityId) || activeFocus;
+  const activePlan = activeEntry?.scene?.dioramaPlan;
+  const prevPlan = prevEntry?.scene?.dioramaPlan;
+  const activeFocus = entitiesById.get(activePlan?.focusEntityId);
+  const prevFocus = entitiesById.get(prevPlan?.focusEntityId) || activeFocus;
 
-  const targetZoom = clampZoom(activeEntry?.scene?.dioramaPlan?.cameraZoom, 1.24);
+  const targetZoom = clampZoom(activePlan?.cameraZoom, 1.24);
   const prevZoom =
     activeEntry?.idx === 0
-      ? Math.max(1.06, Number((targetZoom - 0.08).toFixed(2)))
-      : clampZoom(prevEntry?.scene?.dioramaPlan?.cameraZoom, 1.14);
+      ? Math.max(1.02, Number((targetZoom - 0.14).toFixed(2)))
+      : clampZoom(prevPlan?.cameraZoom, 1.15);
+
+  const targetAzimuth = clampAzimuth(activePlan?.azimuthOffset, 0);
+  const prevAzimuth =
+    activeEntry?.idx === 0 ? targetAzimuth - 4 : clampAzimuth(prevPlan?.azimuthOffset, 0);
 
   const cameraTarget = {
     x: interpolate(camSpring, [0, 1], [prevFocus?.x || 0, activeFocus?.x || 0]),
     z: interpolate(camSpring, [0, 1], [prevFocus?.z || 0, activeFocus?.z || 0]),
     zoom: interpolate(camSpring, [0, 1], [prevZoom, targetZoom]),
+    azimuthDeg: interpolate(camSpring, [0, 1], [prevAzimuth, targetAzimuth]),
   };
 
   return (

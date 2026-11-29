@@ -1,21 +1,16 @@
 import React, { useMemo } from 'react';
-import { AbsoluteFill, spring, useVideoConfig } from 'remotion';
+import { AbsoluteFill, interpolate, spring, useVideoConfig } from 'remotion';
 import { WordCaptions } from '../components/WordCaptions.jsx';
+import { HUD_STATUS_STYLE, InteractiveHudWidget } from './HudWidgets.jsx';
 import {
   getEntityTopHeight,
   getPacketTrajectory,
   projectWorldToScreen,
 } from './isoCamera.js';
 
-const STATUS_STYLE = {
-  danger: { bg: 'rgba(239, 68, 68, 0.22)', border: '#EF4444', text: '#FCA5A5', dot: '#EF4444' },
-  ok: { bg: 'rgba(16, 185, 129, 0.20)', border: '#10B981', text: '#6EE7B7', dot: '#10B981' },
-  warn: { bg: 'rgba(245, 158, 11, 0.20)', border: '#F59E0B', text: '#FCD34D', dot: '#F59E0B' },
-  info: { bg: 'rgba(56, 189, 248, 0.18)', border: '#38BDF8', text: '#BAE6FD', dot: '#38BDF8' },
-};
-
 /**
- * Projected 3D->2D floating labels locked deterministically above every low-poly entity + moving packet/shield badges.
+ * Projected 3D->2D floating labels locked deterministically above every low-poly entity
+ * + moving packet/rider badges + bucket counters + gate/shield seal badges.
  */
 const ProjectedLabelsOverlay = ({
   worldMap,
@@ -40,19 +35,20 @@ const ProjectedLabelsOverlay = ({
   const pulseOpacity = 0.55 + 0.45 * Math.sin(globalFrame / 4);
 
   const entityLabels = entities.map((entity) => {
-    const topY = getEntityTopHeight(entity.type) + 0.6;
+    const topY = getEntityTopHeight(entity.type) + 0.55;
     const screen = projectWorldToScreen([entity.x || 0, topY, entity.z || 0], cameraTarget);
     const clampedX = Math.max(105, Math.min(975, screen.x));
-    const clampedY = Math.max(605, Math.min(1535, screen.y));
+    // Keep all 3D labels strictly below upper HUD simulator zone (y: 150..640)
+    const clampedY = Math.max(675, Math.min(1535, screen.y));
     const isFocused = entity.id === focusId;
     const color = entity.color || environment.accentSecondary;
 
     return { entity, x: clampedX, y: clampedY, isFocused, color };
   });
 
-  // Floating packet badge when move_packet runs
+  // Floating packet / rider badge when move_packet or route_travel runs
   let packetBadge = null;
-  if (actionType === 'move_packet' && actionData.badgeText) {
+  if ((actionType === 'move_packet' || actionType === 'route_travel') && actionData.badgeText) {
     const fromEnt = entitiesById.get(actionData.fromId);
     const toEnt = entitiesById.get(actionData.toId);
     const traj = getPacketTrajectory(fromEnt, toEnt, localFrame, sceneFrames);
@@ -63,25 +59,47 @@ const ProjectedLabelsOverlay = ({
       );
       packetBadge = {
         x: Math.max(115, Math.min(965, pos.x)),
-        y: Math.max(600, Math.min(1510, pos.y)),
+        y: Math.max(670, Math.min(1510, pos.y)),
         text: actionData.badgeText,
       };
     }
   }
 
   // Floating status seal badge for shield_lock / gate_block / gate_open above focused entity
-  let shieldBadge = null;
-  if (['shield_lock', 'gate_block', 'gate_open'].includes(actionType) && actionData.badgeText) {
-    const focusAnchor = entityLabels.find((item) => item.isFocused);
-    if (focusAnchor) {
-      const isDanger = actionType === 'gate_block';
-      shieldBadge = {
-        x: focusAnchor.x,
-        y: Math.max(595, focusAnchor.y - 52),
-        text: actionData.badgeText,
-        palette: isDanger ? STATUS_STYLE.danger : STATUS_STYLE.ok,
-      };
+  let focusActionBadge = null;
+  const focusAnchor = entityLabels.find((item) => item.isFocused);
+  if (focusAnchor && ['shield_lock', 'gate_block', 'gate_open'].includes(actionType) && actionData.badgeText) {
+    const isDanger = actionType === 'gate_block';
+    focusActionBadge = {
+      x: focusAnchor.x,
+      y: Math.max(668, focusAnchor.y - 52),
+      text: actionData.badgeText,
+      palette: isDanger ? HUD_STATUS_STYLE.danger : HUD_STATUS_STYLE.ok,
+    };
+  } else if (
+    focusAnchor &&
+    (actionType === 'fill_bucket' ||
+      actionType === 'drain_bucket' ||
+      focusAnchor.entity.type === 'token_bucket' ||
+      focusAnchor.entity.type === 'bucket')
+  ) {
+    const targetRatio = actionData?.fillRatio ?? 0.75;
+    const progress = Math.min(1, localFrame / Math.max(24, Math.round(sceneFrames * 0.7)));
+    let animatedFill = targetRatio;
+    if (actionType === 'fill_bucket') {
+      animatedFill = interpolate(progress, [0, 1], [0.2, Math.max(0.5, targetRatio)]);
+    } else if (actionType === 'drain_bucket') {
+      animatedFill = interpolate(progress, [0, 1], [0.98, Math.min(0.25, targetRatio)]);
     }
+    const tokenCount = 5;
+    const liveCoins = Math.max(1, Math.round(animatedFill * tokenCount));
+    const badgeLabel = actionData.badgeText || `${liveCoins} / ${tokenCount} TOKENS`;
+    focusActionBadge = {
+      x: focusAnchor.x,
+      y: Math.max(668, focusAnchor.y - 52),
+      text: badgeLabel,
+      palette: actionType === 'drain_bucket' ? HUD_STATUS_STYLE.warn : HUD_STATUS_STYLE.ok,
+    };
   }
 
   return (
@@ -155,19 +173,19 @@ const ProjectedLabelsOverlay = ({
         </div>
       )}
 
-      {shieldBadge && (
+      {focusActionBadge && (
         <div
           style={{
             position: 'absolute',
-            left: shieldBadge.x,
-            top: shieldBadge.y,
+            left: focusActionBadge.x,
+            top: focusActionBadge.y,
             transform: 'translate(-50%, -100%)',
             zIndex: 24,
             padding: '6px 14px',
             borderRadius: 10,
-            backgroundColor: shieldBadge.palette.bg,
-            border: `1.5px solid ${shieldBadge.palette.border}`,
-            boxShadow: `0 0 20px ${shieldBadge.palette.border}66`,
+            backgroundColor: focusActionBadge.palette.bg,
+            border: `1.5px solid ${focusActionBadge.palette.border}`,
+            boxShadow: `0 0 20px ${focusActionBadge.palette.border}66`,
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
             fontSize: 18,
             fontWeight: 800,
@@ -175,7 +193,7 @@ const ProjectedLabelsOverlay = ({
             whiteSpace: 'nowrap',
           }}
         >
-          {shieldBadge.text}
+          {focusActionBadge.text}
         </div>
       )}
     </div>
@@ -184,9 +202,9 @@ const ProjectedLabelsOverlay = ({
 
 /**
  * 2D HUD overlay layered cleanly over the 3D Isometric stage:
- * - Top node-stepper progress track
- * - Rich upper HUD card (y: 160..580, width 940px) with staggered metric rows
- * - Deterministic 3D->2D floating labels above every entity + moving packet/shield badges
+ * - Top node-stepper progress track (y: 56)
+ * - 6 Interactive UI Simulator HUD widgets (y: 150..640)
+ * - Deterministic 3D->2D floating labels above every entity + moving packet/bucket/shield badges
  * - Bottom-left status pill + high-contrast WordCaptions
  */
 export const FloatingHudLayer = ({
@@ -204,9 +222,6 @@ export const FloatingHudLayer = ({
 }) => {
   const { fps } = useVideoConfig();
   const plan = scene?.dioramaPlan || {};
-  const hudCard = plan.hudCard || {};
-  const metrics = Array.isArray(hudCard.metrics) ? hudCard.metrics.slice(0, 3) : [];
-  const badgeText = plan.actionData?.badgeText;
 
   const enter = spring({
     frame: localFrame,
@@ -297,162 +312,13 @@ export const FloatingHudLayer = ({
         </div>
       )}
 
-      {/* Rich Upper HUD Card (y: 160..580 zone, width 940px) */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 152,
-          left: 70,
-          width: 940,
-          maxHeight: 420,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-          transform: `translateY(${(1 - enter) * 18}px)`,
-          opacity: enter,
-          zIndex: 25,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 9,
-              padding: '7px 18px',
-              borderRadius: 999,
-              backgroundColor: environment.hudBg,
-              border: `1.5px solid ${environment.hudBorder}`,
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              fontSize: 19,
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              color: environment.accentSecondary,
-              textTransform: 'uppercase',
-            }}
-          >
-            <span
-              style={{
-                width: 9,
-                height: 9,
-                borderRadius: 999,
-                backgroundColor: environment.accentPrimary,
-              }}
-            />
-            {hudCard.pillTag || `${String(sceneIndex + 1).padStart(2, '0')} · OVERVIEW`}
-          </span>
-
-          {badgeText && (
-            <span
-              style={{
-                padding: '7px 16px',
-                borderRadius: 10,
-                backgroundColor: `${environment.accentPrimary}26`,
-                border: `1.5px solid ${environment.accentPrimary}`,
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: 18,
-                fontWeight: 800,
-                color: '#FFFFFF',
-                textTransform: 'uppercase',
-              }}
-            >
-              {badgeText}
-            </span>
-          )}
-        </div>
-
-        <div
-          style={{
-            padding: '24px 28px',
-            borderRadius: 24,
-            backgroundColor: environment.hudBg,
-            border: `1.5px solid ${environment.hudBorder}`,
-            backdropFilter: 'blur(16px)',
-            boxShadow: '0 22px 48px rgba(0, 0, 0, 0.52)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 16,
-          }}
-        >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: 42,
-              fontWeight: 900,
-              lineHeight: 1.14,
-              color: environment.textPrimary,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            {hudCard.title || 'Architecture Stage'}
-          </h2>
-
-          {metrics.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {metrics.map((m, idx) => {
-                const palette = STATUS_STYLE[m.status] || STATUS_STYLE.info;
-                const rowSpring = spring({
-                  frame: Math.max(0, localFrame - 6 - idx * 8),
-                  fps,
-                  config: { damping: 14, stiffness: 140 },
-                });
-                return (
-                  <div
-                    key={idx}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 16,
-                      padding: '12px 18px',
-                      borderRadius: 14,
-                      backgroundColor: palette.bg,
-                      border: `1px solid ${palette.border}55`,
-                      transform: `translateY(${(1 - rowSpring) * 14}px)`,
-                      opacity: rowSpring,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 999,
-                          backgroundColor: palette.dot,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                          fontSize: 20,
-                          fontWeight: 700,
-                          letterSpacing: '0.06em',
-                          color: palette.text,
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {m.label || 'Signal'}
-                      </span>
-                    </div>
-
-                    <span
-                      style={{
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                        fontSize: 22,
-                        fontWeight: 800,
-                        color: '#FFFFFF',
-                      }}
-                    >
-                      {m.value}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Interactive Upper-Frame UI Simulator Widget (y: 150..640) */}
+      <InteractiveHudWidget
+        plan={plan}
+        localFrame={localFrame}
+        sceneFrames={sceneFrames}
+        environment={environment}
+      />
 
       {/* Deterministic 3D-Projected Entity Labels & Action Badges */}
       <ProjectedLabelsOverlay

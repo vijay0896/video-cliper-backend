@@ -4,6 +4,7 @@ import {
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
   VALID_ENTITY_TYPES,
+  VALID_HUD_WIDGET_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
   VISUAL_STYLES,
@@ -75,9 +76,37 @@ const hudMetricSchema = z.union([
   }),
 ]);
 
+const hudSlotSchema = z.object({
+  label: z.string().trim().max(24).optional().default(''),
+  ok: z.boolean().default(true),
+});
+
+const hudEventSchema = z.object({
+  time: z.string().trim().max(24).default(''),
+  label: z.string().trim().max(48).default(''),
+  status: optionalString,
+});
+
+const hudWidgetSchema = z.object({
+  type: z.enum(VALID_HUD_WIDGET_TYPES).default('phone_mockup'),
+  pillTag: optionalString,
+  title: optionalString,
+  badge: optionalString,
+  slots: z.array(hudSlotSchema).max(8).optional(),
+  events: z.array(hudEventSchema).max(6).optional(),
+  codeLines: z.array(z.string().max(120)).max(6).optional(),
+  formulaSteps: z.array(z.string().max(48)).max(8).optional(),
+  pinDigits: z.array(z.string().max(12)).max(6).optional(),
+  appTitle: optionalString,
+  appStatus: optionalString,
+  appAmount: optionalString,
+  checklist: z.array(hudMetricSchema).max(5).optional(),
+});
+
 export const dioramaPlanSchema = z.object({
   focusEntityId: z.string().trim().min(1).max(40),
-  cameraZoom: z.coerce.number().min(0.8).max(1.8).default(1.15),
+  cameraZoom: z.coerce.number().min(0.9).max(2.3).default(1.2),
+  azimuthOffset: z.coerce.number().min(-25).max(25).optional().default(0),
   actionType: z.enum(VALID_ACTION_TYPES).default('highlight_entity'),
   actionLabel: optionalString,
   actionData: z
@@ -85,7 +114,7 @@ export const dioramaPlanSchema = z.object({
       fromId: optionalString,
       toId: optionalString,
       fillRatio: z.coerce.number().min(0).max(1).optional(),
-      radius: z.coerce.number().min(0.5).max(5).optional(),
+      radius: z.coerce.number().min(0.5).max(6).optional(),
       badgeText: optionalString,
     })
     .optional(),
@@ -99,16 +128,25 @@ export const dioramaPlanSchema = z.object({
       metrics: z.array(hudMetricSchema).max(4).optional().default([]),
     })
     .optional(),
+  hudWidget: hudWidgetSchema.optional(),
   statusBarText: z.string().trim().max(120).optional().default(''),
 });
 
 export const worldEntitySchema = z.object({
   id: z.string().trim().min(1).max(40),
-  type: z.enum(VALID_ENTITY_TYPES).default('server'),
+  type: z.enum(VALID_ENTITY_TYPES).default('server_gate'),
   label: z.string().trim().min(1).max(48),
-  x: z.coerce.number().min(-5).max(5).default(0),
-  z: z.coerce.number().min(-5).max(5).default(0),
+  x: z.coerce.number().min(-6.5).max(6.5).default(0),
+  z: z.coerce.number().min(-6.5).max(6.5).default(0),
   color: optionalString,
+  screenUi: z
+    .object({
+      title: optionalString,
+      subtitle: optionalString,
+      actionLabel: optionalString,
+      status: optionalString,
+    })
+    .optional(),
 });
 
 export const worldPathSchema = z.object({

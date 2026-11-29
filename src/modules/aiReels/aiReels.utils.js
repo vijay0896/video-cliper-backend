@@ -6,6 +6,7 @@ import {
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
   VALID_ENTITY_TYPES,
+  VALID_HUD_WIDGET_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
 } from './aiReels.constants.js';
@@ -338,10 +339,10 @@ export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) 
 const DEFAULT_ISO_COLORS = ['#38BDF8', '#F97316', '#10B981', '#A855F7', '#F59E0B', '#EC4899'];
 
 const DEFAULT_FALLBACK_WORLD = [
-  { id: 'client_app', type: 'user', label: 'Client App', x: -3.1, z: 2.3, color: '#38BDF8' },
-  { id: 'edge_gateway', type: 'gateway', label: 'API Gateway', x: -0.2, z: 0.4, color: '#F97316' },
-  { id: 'rate_bucket', type: 'bucket', label: 'Token Bucket', x: 2.5, z: -1.6, color: '#F59E0B' },
-  { id: 'core_db', type: 'database', label: 'Ledger DB', x: 2.8, z: 2.2, color: '#10B981' },
+  { id: 'client_app', type: 'device_screen', label: 'Client App', x: -4.2, z: 2.4, color: '#38BDF8', screenUi: { title: 'Request', subtitle: 'Send Pay', actionLabel: 'SEND', status: 'info' } },
+  { id: 'edge_gateway', type: 'server_gate', label: 'API Gateway', x: -0.2, z: 0.4, color: '#F97316' },
+  { id: 'rate_bucket', type: 'token_bucket', label: 'Token Bucket', x: 0.4, z: -3.4, color: '#F59E0B' },
+  { id: 'core_cluster', type: 'server_cluster', label: 'Core Cluster', x: 4.2, z: 2.0, color: '#10B981' },
 ];
 
 const normalizeMetricItem = (metric) => {
@@ -380,32 +381,212 @@ const normalizeWorldEntities = (rawEntities = []) => {
       .replace(/[^a-z0-9_]/g, '_') || `node_${i + 1}`;
     const type = VALID_ENTITY_TYPES.includes(String(raw.type || '').toLowerCase())
       ? String(raw.type).toLowerCase()
-      : 'server';
+      : 'server_gate';
     const label = String(raw.label || id).trim().slice(0, 42);
     const color = /^#[0-9A-Fa-f]{6}$/.test(String(raw.color || ''))
       ? raw.color
       : DEFAULT_ISO_COLORS[i % DEFAULT_ISO_COLORS.length];
 
-    let x = Math.max(-4, Math.min(4, Number.isFinite(Number(raw.x)) ? Number(raw.x) : (i % 2 === 0 ? -2.4 : 2.4)));
-    let z = Math.max(-4, Math.min(4, Number.isFinite(Number(raw.z)) ? Number(raw.z) : (i < 2 ? -2.0 : 2.0)));
+    let x = Math.max(-5.5, Math.min(5.5, Number.isFinite(Number(raw.x)) ? Number(raw.x) : (i % 2 === 0 ? -3.4 : 3.4)));
+    let z = Math.max(-5.5, Math.min(5.5, Number.isFinite(Number(raw.z)) ? Number(raw.z) : (i < 2 ? -2.6 : 2.6)));
 
-    // Keep props spatially separated (min 1.9 units apart)
+    // Keep props spatially separated (min 2.3 units apart) on 14x14 world slab
     for (let tries = 0; tries < placed.length; tries += 1) {
       const other = placed[tries];
       const dx = x - other.x;
       const dz = z - other.z;
-      if (Math.hypot(dx, dz) < 1.9) {
+      if (Math.hypot(dx, dz) < 2.3) {
         const angle = (i * Math.PI * 2) / Math.max(3, Math.min(6, source.length));
-        x = Number((Math.cos(angle) * 2.9).toFixed(2));
-        z = Number((Math.sin(angle) * 2.5).toFixed(2));
+        x = Number((Math.cos(angle) * 3.8).toFixed(2));
+        z = Number((Math.sin(angle) * 3.4).toFixed(2));
         break;
       }
     }
 
-    placed.push({ id, type, label, x, z, color });
+    const screenUi =
+      raw.screenUi && typeof raw.screenUi === 'object'
+        ? {
+            title: String(raw.screenUi.title || label).trim().slice(0, 32),
+            subtitle: String(raw.screenUi.subtitle || '').trim().slice(0, 48),
+            actionLabel: String(raw.screenUi.actionLabel || 'ACTIVE').trim().slice(0, 24),
+            status: String(raw.screenUi.status || 'info').trim(),
+          }
+        : undefined;
+
+    placed.push({ id, type, label, x, z, color, ...(screenUi ? { screenUi } : {}) });
   }
 
   return placed;
+};
+
+const DEFAULT_ZOOM_SEQUENCE = [1.08, 1.55, 1.85, 1.25, 1.72, 1.18];
+const DEFAULT_AZIMUTH_SEQUENCE = [-4.0, 6.0, -7.0, 5.0, -5.0, 2.0];
+
+const DEFAULT_WIDGET_BY_ACTION = {
+  fill_bucket: 'slot_counter',
+  drain_bucket: 'slot_counter',
+  move_packet: 'timeline_scrubber',
+  route_travel: 'timeline_scrubber',
+  gate_block: 'code_inspector',
+  shield_lock: 'code_inspector',
+  gate_open: 'phone_mockup',
+  radar_pulse: 'phone_mockup',
+  highlight_entity: 'math_formula',
+};
+
+/**
+ * Picks a distinct interactive HUD widget type per scene without consecutive repeats.
+ * @param {object} params
+ * @returns {string}
+ */
+const resolveHudWidgetType = ({ rawType, actionType, idx, totalCount, prevWidgetType }) => {
+  if (VALID_HUD_WIDGET_TYPES.includes(rawType) && rawType !== prevWidgetType) {
+    return rawType;
+  }
+
+  const candidate =
+    idx === totalCount - 1 && totalCount >= 3
+      ? 'recap_checklist'
+      : DEFAULT_WIDGET_BY_ACTION[actionType] || VALID_HUD_WIDGET_TYPES[idx % VALID_HUD_WIDGET_TYPES.length];
+
+  if (candidate !== prevWidgetType) return candidate;
+  const fallback = VALID_HUD_WIDGET_TYPES.find((t) => t !== prevWidgetType);
+  return fallback || 'phone_mockup';
+};
+
+/**
+ * Normalizes one of the 6 upper-frame interactive HUD simulator widgets.
+ * @param {object} params
+ * @returns {object}
+ */
+const normalizeHudWidget = ({
+  rawWidget = {},
+  pillTag,
+  hudTitle,
+  ensuredMetrics,
+  actionType,
+  actionData,
+  focusedEntity,
+  idx,
+  totalCount,
+  prevWidgetType,
+}) => {
+  const widget = rawWidget && typeof rawWidget === 'object' ? rawWidget : {};
+  const type = resolveHudWidgetType({
+    rawType: widget.type,
+    actionType,
+    idx,
+    totalCount,
+    prevWidgetType,
+  });
+
+  const badge = String(widget.badge || actionData?.badgeText || ensuredMetrics[0]?.value || '')
+    .trim()
+    .slice(0, 32);
+
+  const base = {
+    type,
+    pillTag: String(widget.pillTag || pillTag).trim().toUpperCase().slice(0, 32),
+    title: String(widget.title || hudTitle).trim().slice(0, 80),
+    badge,
+  };
+
+  if (type === 'slot_counter') {
+    const rawSlots = Array.isArray(widget.slots) ? widget.slots : [];
+    if (rawSlots.length >= 2) {
+      return {
+        ...base,
+        slots: rawSlots.slice(0, 6).map((s, sIdx) => ({
+          label: String(s?.label ?? sIdx + 1).trim().slice(0, 24) || String(sIdx + 1),
+          ok: s?.ok !== false,
+        })),
+      };
+    }
+    const total = 5;
+    const okCount = Math.max(0, Math.min(total, Math.round((actionData?.fillRatio ?? 0.6) * total)));
+    return {
+      ...base,
+      slots: Array.from({ length: total }, (_, sIdx) => ({
+        label: String(sIdx + 1),
+        ok: sIdx < okCount,
+      })),
+    };
+  }
+
+  if (type === 'timeline_scrubber') {
+    const rawEvents = Array.isArray(widget.events) ? widget.events : [];
+    const events =
+      rawEvents.length >= 2
+        ? rawEvents.slice(0, 5).map((ev, evIdx) => ({
+            time: String(ev?.time || `${(evIdx + 1) * 0.4}s`).trim().slice(0, 24),
+            label: String(ev?.label || '').trim().slice(0, 48) || `Step ${evIdx + 1}`,
+            status: ['ok', 'warn', 'danger', 'info'].includes(ev?.status) ? ev.status : 'info',
+          }))
+        : ensuredMetrics.slice(0, 3).map((m, evIdx) => ({
+            time: `${((evIdx + 1) * 0.5).toFixed(1)}s`,
+            label: String(m.value || m.label || `Step ${evIdx + 1}`).slice(0, 48),
+            status: ['ok', 'warn', 'danger', 'info'].includes(m.status) ? m.status : 'info',
+          }));
+    return { ...base, events };
+  }
+
+  if (type === 'code_inspector') {
+    const rawLines = Array.isArray(widget.codeLines) ? widget.codeLines : [];
+    const codeLines =
+      rawLines.length >= 1
+        ? rawLines.slice(0, 5).map((line) => String(line || '').trim().slice(0, 120)).filter(Boolean)
+        : ensuredMetrics.slice(0, 3).map((m) => `${String(m.label || 'STATE').toUpperCase()}: ${m.value}`);
+    return { ...base, codeLines };
+  }
+
+  if (type === 'math_formula') {
+    const rawSteps = Array.isArray(widget.formulaSteps) ? widget.formulaSteps : [];
+    const rawPins = Array.isArray(widget.pinDigits) ? widget.pinDigits : [];
+    const formulaSteps =
+      rawSteps.length >= 1
+        ? rawSteps.slice(0, 6).map((st) => String(st || '').trim().slice(0, 48)).filter(Boolean)
+        : [
+            focusedEntity?.label || 'NODE',
+            ensuredMetrics[0]?.value || 'CHECK',
+            badge || ensuredMetrics[1]?.value || 'OK',
+          ]
+            .filter(Boolean)
+            .slice(0, 3);
+    const pinDigits = rawPins.slice(0, 6).map((p) => String(p || '•').trim().slice(0, 12));
+    return {
+      ...base,
+      formulaSteps,
+      ...(pinDigits.length > 0 ? { pinDigits } : {}),
+    };
+  }
+
+  if (type === 'recap_checklist') {
+    const rawList = Array.isArray(widget.checklist) ? widget.checklist : [];
+    const checklist =
+      rawList.length >= 1
+        ? rawList.slice(0, 4).map(normalizeMetricItem).filter((m) => m.label || m.value)
+        : ensuredMetrics.slice(0, 4);
+    return { ...base, checklist };
+  }
+
+  // Default: phone_mockup
+  const screenUi = focusedEntity?.screenUi;
+  const appStatus = ['ok', 'danger', 'warn', 'info'].includes(widget.appStatus || screenUi?.status)
+    ? widget.appStatus || screenUi?.status
+    : actionType === 'gate_block'
+      ? 'danger'
+      : 'ok';
+
+  return {
+    ...base,
+    appTitle: String(widget.appTitle || screenUi?.title || focusedEntity?.label || 'Live App')
+      .trim()
+      .slice(0, 48),
+    appAmount: String(widget.appAmount || ensuredMetrics[0]?.value || badge || 'ACTIVE')
+      .trim()
+      .slice(0, 36),
+    appStatus,
+  };
 };
 
 /**
@@ -446,6 +627,7 @@ export const normalizeIsometricStoryboard = ({
   const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
   const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
   const count = Math.max(1, capped.length);
+  let prevWidgetType = null;
 
   const scenes = capped.map((scene, idx) => {
     const narration = String(scene.narration || '').trim();
@@ -456,11 +638,24 @@ export const normalizeIsometricStoryboard = ({
     const focusEntityId = entityIds.has(rawPlan.focusEntityId)
       ? rawPlan.focusEntityId
       : fallbackEntity.id;
+    const focusedEntity = worldEntities.find((e) => e.id === focusEntityId) || fallbackEntity;
 
     const rawZoom = Number(rawPlan.cameraZoom);
-    const defaultZoom = idx === 0 ? 1.14 : 1.2 + (idx % 3) * 0.12;
+    const defaultZoom = DEFAULT_ZOOM_SEQUENCE[idx % DEFAULT_ZOOM_SEQUENCE.length];
     const cameraZoom = Number(
-      Math.max(1.12, Math.min(1.48, Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : defaultZoom)).toFixed(2)
+      Math.max(1.05, Math.min(2.15, Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : defaultZoom)).toFixed(2)
+    );
+
+    const rawAzimuth = Number(rawPlan.azimuthOffset);
+    const hasAzimuth =
+      rawPlan.azimuthOffset !== undefined &&
+      rawPlan.azimuthOffset !== null &&
+      Number.isFinite(rawAzimuth);
+    const azimuthOffset = Number(
+      Math.max(
+        -12,
+        Math.min(12, hasAzimuth ? rawAzimuth : DEFAULT_AZIMUTH_SEQUENCE[idx % DEFAULT_AZIMUTH_SEQUENCE.length])
+      ).toFixed(1)
     );
 
     const actionType = VALID_ACTION_TYPES.includes(rawPlan.actionType)
@@ -526,6 +721,20 @@ export const normalizeIsometricStoryboard = ({
             },
           ];
 
+    const hudWidget = normalizeHudWidget({
+      rawWidget: rawPlan.hudWidget,
+      pillTag,
+      hudTitle,
+      ensuredMetrics,
+      actionType,
+      actionData,
+      focusedEntity,
+      idx,
+      totalCount: count,
+      prevWidgetType,
+    });
+    prevWidgetType = hudWidget.type;
+
     return {
       index: idx + 1,
       narration,
@@ -537,9 +746,11 @@ export const normalizeIsometricStoryboard = ({
       dioramaPlan: {
         focusEntityId,
         cameraZoom,
+        azimuthOffset,
         actionType,
         actionLabel: String(rawPlan.actionLabel || actionData.badgeText || '').trim(),
         actionData,
+        hudWidget,
         hudCard: {
           pillTag,
           title: hudTitle,

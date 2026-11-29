@@ -84,6 +84,14 @@ export const DIORAMA_ENVIRONMENTS = {
 };
 
 export const VALID_ENTITY_TYPES = [
+  'server_gate',
+  'token_bucket',
+  'device_screen',
+  'character_desk',
+  'rider_vehicle',
+  'server_cluster',
+  'house_building',
+  // Backward-compatible entity aliases
   'server',
   'database',
   'bucket',
@@ -97,6 +105,7 @@ export const VALID_ENTITY_TYPES = [
 
 export const VALID_ACTION_TYPES = [
   'move_packet',
+  'route_travel',
   'fill_bucket',
   'drain_bucket',
   'gate_open',
@@ -104,6 +113,15 @@ export const VALID_ACTION_TYPES = [
   'shield_lock',
   'radar_pulse',
   'highlight_entity',
+];
+
+export const VALID_HUD_WIDGET_TYPES = [
+  'slot_counter',
+  'timeline_scrubber',
+  'code_inspector',
+  'math_formula',
+  'phone_mockup',
+  'recap_checklist',
 ];
 
 export const VISUAL_STYLES = {

@@ -3,6 +3,7 @@ import {
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
   VALID_ENTITY_TYPES,
+  VALID_HUD_WIDGET_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
   VISUAL_STYLES,
@@ -229,8 +230,8 @@ STRICT JSON OUTPUT RULES:
 };
 
 /**
- * Builds a 3D Isometric Diorama storyboard prompt when `mode === 'isometric_3d'`.
- * Designs one persistent low-poly 3D World Map (`worldEntities` + `paths`) and scene-by-scene camera/action plans.
+ * Builds a 3D Isometric Diorama Art-Director prompt when `mode === 'isometric_3d'`.
+ * Crafts a 3-zone 14x14 low-poly 3D World Map, cinematic camera zooms/azimuths, and 6 distinct interactive HUD widgets.
  *
  * @param {object} params
  * @param {string} params.script
@@ -252,7 +253,7 @@ export const buildIsometricStoryboardPrompt = ({
   const avgSec = Math.max(5, Math.min(12, Math.round(durationSeconds / targetScenes)));
   const parityRule = buildParityRule(language);
 
-  return `You are a creative 3D technical director & systems educator designing a 9:16 **3D Isometric Diorama Explainer Reel** in Remotion + Three.js (${envTheme.label} stage).
+  return `You are a lead **3D Art Director & Motion Designer** creating a studio-grade 9:16 **3D Isometric Diorama + Interactive UI Simulator Reel** in Three.js (${envTheme.label} environment).
 Map the input script naturally into 5 to 8 engaging scenes (aim for ${targetScenes} scenes, ~${avgSec}s each, total ~${durationSeconds}s).
 
 INPUT SCRIPT:
@@ -268,54 +269,51 @@ STRICT SCRIPT-BOUNDARY & VERBATIM PRESERVATION RULE (CRITICAL):
 
 ${parityRule}
 
-3D WORLD MAP DESIGN RULES ("worldEntities" + "paths"):
-- Design ONE cohesive 3D miniature stage centered around (x: 0, z: 0):
-  * "worldEntities": 4 to 6 positioned low-poly props on the diorama board:
-    - "id": short snake_case id (e.g., "user_app", "api_gateway", "token_bucket", "sbi_vault", "merchant_house")
-    - "type": strictly one of ${JSON.stringify(VALID_ENTITY_TYPES)}
-    - "label": short 1-3 word crisp label (e.g., "Ravi App", "Rate Limiter", "Token Bucket", "Core DB")
-    - "x": float in [-4.0 .. 4.0], "z": float in [-4.0 .. 4.0] — keep at least 2.2 units distance between any two entities so props never overlap!
-    - "color": vibrant accent hex matching ${envTheme.label} (e.g., "${envTheme.accentPrimary}", "${envTheme.accentSecondary}", "#10B981", "#A855F7", "#F59E0B")
-  * "paths": 3 to 7 directed spline connections { "fromId": "...", "toId": "...", "color": "#38BDF8" } connecting entities seamlessly.
+1. 3-ZONE 3D WORLD MAP DESIGN ("worldEntities" + "paths" on 14x14 board x:[-5.5..5.5], z:[-5.5..5.5]):
+- Recommend the best environment theme in "recommendedEnvironment" ("midnight_city" | "warm_studio" | "cyber_grid") matching the topic vibe (active stage: "${dioramaEnvironment}").
+- Design 4 to 6 distinct composite 3D props distributed cleanly across 3 logical zones (at least 2.4 units spacing so zero props collide):
+  * Zone 1 (Client / Edge, x: -5.2 to -2.2): e.g. "device_screen" (3D angled smartphone/laptop displaying mini app UI via "screenUi": { title, subtitle, actionLabel, status }), "character_desk", "rider_vehicle", or "house_building"
+  * Zone 2 (Gateway / Logic, x: -1.6 to 1.6): e.g. "server_gate" (multi-story server + rooftop sign + animated red/white barrier arm) or "token_bucket" (metallic bucket with gold token stack)
+  * Zone 3 (Backend / Cluster, x: 2.2 to 5.2): e.g. "server_cluster" (central hub cylinder wired to 3 satellite racks) or "token_bucket" / "server_gate"
+- Allowed prefab types (PICK VARIED TYPES matching the topic — NEVER make everything plain servers!):
+  "device_screen", "server_gate", "token_bucket", "character_desk", "rider_vehicle", "server_cluster", "house_building"
+- "paths": 3 to 7 paved 3D roads with dashed lane markings { "fromId": "...", "toId": "...", "color": hex }.
 
-PER-SCENE 3D CAMERA, ANIMATION & HUD RULES ("dioramaPlan"):
-For every scene (strictly VARY "actionType" across consecutive scenes — never repeat the same actionType back-to-back!):
-- "focusEntityId": id from "worldEntities" that the isometric camera smoothly pans and zooms toward.
-- "cameraZoom": float between 1.12 and 1.48 (vary smoothly across scenes so camera tracks the story dynamically).
-- "actionType": strictly one of ${JSON.stringify(VALID_ACTION_TYPES)}:
-  * "move_packet": animates a glowing 3D data sphere + trailing energy beam along the spline from actionData.fromId -> actionData.toId (ALWAYS provide concise "badgeText" like "google.com?" or "142.250.x.x")
-  * "radar_pulse": emits expanding 3D concentric glowing rings around focusEntityId (ideal for DNS lookups, Anycast edge routing, cache checks; actionData.radius: 1.8..3.4)
-  * "shield_lock": renders an animated glowing translucent 3D protective shield dome over focusEntityId with badgeText like "DNSSEC VERIFIED" or "HSM SEAL"
-  * "gate_open" / "gate_block": animates a 3D boom-barrier arm + glowing status dome (actionData.badgeText: "200 OK", "TTL: 300s", or "429 BLOCKED")
-  * "fill_bucket" / "drain_bucket": smoothly raises or drains glowing gold tokens inside a "bucket" entity (use actionData.fillRatio 0.0..1.0)
-  * "highlight_entity": spotlights focusEntityId with a pulsing halo
-- "actionData": { "fromId", "toId", "fillRatio", "radius", "badgeText" }
-- "hudCard": rich upper-frame glassmorphic card shown above the 3D diorama:
-  * "pillTag": numbered uppercase category tag (e.g. "01 · LOCAL CACHE", "04 · DNSSEC SEAL")
-  * "title": bold 3-6 word headline
-  * "metrics": STRICTLY 2 to 3 structured key-value status pills — e.g.:
-    [
-      { "label": "Query", "value": "google.com", "status": "info" },
-      { "label": "Cache", "value": "MISS → ISP", "status": "warn" },
-      { "label": "Latency", "value": "12 ms", "status": "ok" }
-    ]
-- "statusBarText": short 4-7 word bottom-left engineering takeaway pill.
+2. CINEMATIC CAMERA & 3D ACTION CHOREOGRAPHY ("dioramaPlan"):
+- Never leave the camera static! Vary zoom and angle cleanly across scenes:
+  * "cameraZoom": 1.05 (wide 3-zone overview) -> 1.65 (medium building action) -> 2.15 (tight close-up on "device_screen", "character_desk", or "token_bucket")
+  * "azimuthOffset": float in [-12 .. +12] degrees for subtle cinematic orbit shifts between scenes
+- Never repeat the same "actionType" consecutively! Choose from:
+  "move_packet" (or "route_travel" for rider_vehicle), "fill_bucket", "drain_bucket", "gate_open", "gate_block", "shield_lock", "radar_pulse", "highlight_entity".
+- Provide concise "actionData": { "fromId", "toId", "fillRatio": 0..1, "radius": 1.8..3.4, "badgeText": "200 OK" / "429 BLOCKED" / "4 / 5" / "google.com?" }.
+
+3. 6 INTERACTIVE UI SIMULATOR WIDGETS ("hudWidget" — STRICTLY VARY across consecutive scenes!):
+Every scene MUST specify a crisp upper-frame "hudWidget" using a DIFFERENT "type" from consecutive scenes:
+1. "phone_mockup": { "type": "phone_mockup", "pillTag", "title", "appTitle", "appStatus": "ok"|"danger"|"warn", "appAmount": "₹20 PAID", "badge": "CONFIRMED" }
+2. "slot_counter": { "type": "slot_counter", "pillTag", "title", "badge": "RETRY 5 / 6", "slots": [{ "label": "1", "ok": true }, ..., { "label": "6", "ok": false }] }
+3. "timeline_scrubber": { "type": "timeline_scrubber", "pillTag", "title", "events": [{ "time": "0.2s", "label": "QR Scan", "status": "info" }, { "time": "0.8s", "label": "Switch Route", "status": "warn" }, { "time": "2.0s", "label": "Settled", "status": "ok" }] }
+4. "code_inspector": { "type": "code_inspector", "pillTag", "title", "badge": "REDIS STATE", "codeLines": ["KEY: user_104", "TOKENS: 2 / 5", "TTL: \"300s\""] }
+5. "math_formula": { "type": "math_formula", "pillTag", "title", "pinDigits": ["•", "•", "•", "•"], "formulaSteps": ["10,000 REQ", "÷ 5 NODES", "= 2,000/s"] }
+6. "recap_checklist": { "type": "recap_checklist", "pillTag", "title", "checklist": [{ "label": "Step 1", "value": "Token Check", "status": "ok" }, ...] }
+
+Also populate "hudCard": { "pillTag", "title", "metrics": [...] } identically as compact summary fallback and "statusBarText" (4-7 word takeaway pill).
 
 Output STRICTLY valid JSON ONLY (zero markdown code fences or prose):
 
 {
-  "title": "Short 3D technical title",
+  "title": "Short 3D art-directed title",
   "hookText": "Sharp curiosity hook",
+  "recommendedEnvironment": "${dioramaEnvironment}",
   "worldEntities": [
-    { "id": "user_app", "type": "user", "label": "Ravi Client", "x": -3.2, "z": 2.4, "color": "${envTheme.accentSecondary}" },
-    { "id": "api_gateway", "type": "gateway", "label": "API Gateway", "x": -0.2, "z": 0.4, "color": "${envTheme.accentPrimary}" },
-    { "id": "token_bucket", "type": "bucket", "label": "Rate Bucket", "x": 2.6, "z": -1.2, "color": "#F59E0B" },
-    { "id": "core_server", "type": "server", "label": "Core Service", "x": 3.0, "z": 2.2, "color": "#10B981" }
+    { "id": "user_phone", "type": "device_screen", "label": "Ravi GPay", "x": -4.0, "z": 2.2, "color": "#38BDF8", "screenUi": { "title": "₹20 Pay", "subtitle": "ravi@okaxis", "actionLabel": "PIN LOCKED", "status": "ok" } },
+    { "id": "npci_gate", "type": "server_gate", "label": "NPCI Switch", "x": -0.2, "z": 0.4, "color": "#F97316" },
+    { "id": "rate_bucket", "type": "token_bucket", "label": "Token Bucket", "x": 0.6, "z": -3.2, "color": "#F59E0B" },
+    { "id": "bank_cluster", "type": "server_cluster", "label": "Bank HSM", "x": 4.2, "z": 1.6, "color": "#10B981" }
   ],
   "paths": [
-    { "fromId": "user_app", "toId": "api_gateway", "color": "${envTheme.accentSecondary}" },
-    { "fromId": "api_gateway", "toId": "token_bucket", "color": "#F59E0B" },
-    { "fromId": "api_gateway", "toId": "core_server", "color": "#10B981" }
+    { "fromId": "user_phone", "toId": "npci_gate", "color": "#38BDF8" },
+    { "fromId": "npci_gate", "toId": "rate_bucket", "color": "#F59E0B" },
+    { "fromId": "npci_gate", "toId": "bank_cluster", "color": "#10B981" }
   ],
   "scenes": [
     {
@@ -324,20 +322,29 @@ Output STRICTLY valid JSON ONLY (zero markdown code fences or prose):
       "ttsText": "Sample sentence mixed Devanagari और English शब्दों में.",
       "targetSeconds": ${avgSec},
       "dioramaPlan": {
-        "focusEntityId": "api_gateway",
-        "cameraZoom": 1.16,
+        "focusEntityId": "user_phone",
+        "cameraZoom": 1.95,
+        "azimuthOffset": -8,
         "actionType": "move_packet",
-        "actionData": { "fromId": "user_app", "toId": "api_gateway", "badgeText": "google.com?" },
+        "actionData": { "fromId": "user_phone", "toId": "npci_gate", "badgeText": "₹20 TXN" },
+        "hudWidget": {
+          "type": "phone_mockup",
+          "pillTag": "01 · DEVICE TRIGGER",
+          "title": "Scan Triggers Encrypted Request",
+          "appTitle": "ravi@okaxis -> Chai Stall",
+          "appAmount": "₹20.00",
+          "appStatus": "warn",
+          "badge": "ROUTING"
+        },
         "hudCard": {
-          "pillTag": "01 · LOCAL CACHE",
-          "title": "Browser Checks Local Cache",
+          "pillTag": "01 · DEVICE TRIGGER",
+          "title": "Scan Triggers Encrypted Request",
           "metrics": [
-            { "label": "Query", "value": "google.com", "status": "info" },
-            { "label": "Cache", "value": "MISS → ISP", "status": "warn" },
-            { "label": "Latency", "value": "12 ms", "status": "ok" }
+            { "label": "Handle", "value": "ravi@okaxis", "status": "info" },
+            { "label": "Status", "value": "ROUTING", "status": "warn" }
           ]
         },
-        "statusBarText": "Query routes to ISP recursive resolver"
+        "statusBarText": "Phone sends signed payment request to Switch"
       }
     }
   ]
