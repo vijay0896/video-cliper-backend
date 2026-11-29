@@ -17,9 +17,9 @@ const ACCENT_CYCLE = ['cyan', 'amber', 'emerald', 'violet'];
 const ICON_CYCLE = ['laptop', 'server', 'database', 'shield', 'rocket', 'cpu'];
 
 /**
- * Creates a GoogleGenAI client for text-based Script Writer and Storyboard generation.
+ * Creates both v1 (text) and v1beta (Gemini TTS Interactions) GoogleGenAI clients.
  * @param {string} [customApiKey]
- * @returns {{ ai: GoogleGenAI }}
+ * @returns {{ ai: GoogleGenAI, aiBeta: GoogleGenAI }}
  */
 export const createAiReelsClients = (customApiKey) => {
   const apiKey = customApiKey || env.GEMINI_API_KEY;
@@ -28,6 +28,11 @@ export const createAiReelsClients = (customApiKey) => {
   }
   return {
     ai: new GoogleGenAI({ apiKey }),
+    aiBeta: new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { apiVersion: 'v1beta' },
+    }),
   };
 };
 

@@ -1,21 +1,26 @@
 import { ApiResponse } from '../../core/utils/apiResponse.js';
 import { extractGeminiKey } from '../jobs/jobs.utils.js';
 import { AiReelsService } from './aiReels.service.js';
-import { VOICE_PRESETS, VISUAL_STYLES } from './aiReels.constants.js';
+import {
+  VOICE_PRESETS,
+  VOICE_STYLE_OPTIONS,
+  VISUAL_STYLES,
+} from './aiReels.constants.js';
 
 /**
  * @file aiReels.controller.js
- * @description HTTP controller for Free-Tier AI Tech Explainer Reels endpoints.
+ * @description HTTP controller for AI Tech Explainer Reels endpoints.
  */
 export class AiReelsController {
   /**
-   * Returns available free Edge TTS voices and Remotion visual themes with preview colors.
+   * Returns available voices (Gemini Studio + Edge fallback pairs), delivery tones, and Remotion themes.
    * @param {import('express').Request} req
    * @param {import('express').Response} res
    */
   static async getPresets(req, res) {
     return ApiResponse.success(res, 'AI Reels presets retrieved', {
       voices: VOICE_PRESETS,
+      voiceStyles: VOICE_STYLE_OPTIONS,
       styles: Object.entries(VISUAL_STYLES).map(([id, theme]) => ({
         id,
         ...theme,

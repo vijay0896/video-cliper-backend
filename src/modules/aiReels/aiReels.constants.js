@@ -1,10 +1,12 @@
 /**
  * @file src/modules/aiReels/aiReels.constants.js
- * @description Free-tier presets, Remotion visual themes (dark + Clean White), multilingual/Indian Edge TTS voices, and pipeline constants.
+ * @description Hybrid Option 2 presets (Gemini 3.8 TTS + Edge TTS fallback), Remotion visual themes, and pipeline constants.
  */
 
 export const AI_REELS_MODELS = {
   TEXT: 'gemini-4-hydrogen',
+  TTS_PRIMARY: 'gemini-3.8-flash-tts',
+  TTS_FALLBACK: 'gemini-3.8-flash-lite-tts',
 };
 
 export const AI_REELS_MODES = {
@@ -107,18 +109,66 @@ export const VISUAL_STYLES = {
 };
 
 export const VOICE_PRESETS = [
-  { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew · Conversational Hinglish Male (Recommended)', rate: '+14%', pitch: '+1Hz' },
-  { id: 'en-US-AvaMultilingualNeural', label: 'Ava · Conversational Hinglish Female', rate: '+12%', pitch: '+1Hz' },
-  { id: 'hi-IN-MadhurNeural', label: 'Madhur · Crisp Hindi Male', rate: '+18%', pitch: '+2Hz' },
-  { id: 'hi-IN-SwaraNeural', label: 'Swara · Crisp Hindi Female', rate: '+16%', pitch: '+2Hz' },
-  { id: 'en-IN-PrabhatNeural', label: 'Prabhat · Indian English Male', rate: '+14%', pitch: '+1Hz' },
+  {
+    id: 'Charon',
+    label: 'Charon · Warm Founder Male (Recommended)',
+    edgeFallback: 'en-US-AndrewMultilingualNeural',
+    rate: '+14%',
+    pitch: '+1Hz',
+  },
+  {
+    id: 'Puck',
+    label: 'Puck · Energetic Young Male',
+    edgeFallback: 'hi-IN-MadhurNeural',
+    rate: '+16%',
+    pitch: '+2Hz',
+  },
+  {
+    id: 'Fenrir',
+    label: 'Fenrir · Bold & Punchy Male',
+    edgeFallback: 'en-IN-PrabhatNeural',
+    rate: '+14%',
+    pitch: '+1Hz',
+  },
+  {
+    id: 'Sulafat',
+    label: 'Sulafat · Warm Storytelling Female',
+    edgeFallback: 'en-US-AvaMultilingualNeural',
+    rate: '+12%',
+    pitch: '+1Hz',
+  },
+  {
+    id: 'Aoede',
+    label: 'Aoede · Crisp Explainer Female',
+    edgeFallback: 'hi-IN-SwaraNeural',
+    rate: '+15%',
+    pitch: '+2Hz',
+  },
+];
+
+export const VOICE_STYLE_DIRECTIVES = {
+  founder_explainer:
+    'warm, confident young Indian male founder explaining a product in natural conversational urban Hinglish; punchy ad-explainer rhythm, natural pitch rise-and-fall on key phrases, brief natural breaths between points, never robotic or newsreader-like',
+  energetic:
+    'fast-paced, punchy, high-retention viral tech reel narration in conversational Indian Hinglish with lively emphasis',
+  storytelling:
+    'warm, engaging Indian conversational storytelling pace with expressive pauses',
+  calm:
+    'clear, confident, friendly studio explainer tone with smooth pacing',
+};
+
+export const VOICE_STYLE_OPTIONS = [
+  { id: 'founder_explainer', label: 'Founder Explainer' },
+  { id: 'energetic', label: 'Energetic' },
+  { id: 'storytelling', label: 'Storytelling' },
+  { id: 'calm', label: 'Calm' },
 ];
 
 export const VOICE_STYLE_RATE_DELTA = {
+  founder_explainer: 2,
   energetic: 4,
   storytelling: -2,
-  suspense: -4,
-  calm: -6,
+  calm: -4,
 };
 
 export const VALID_SCENE_TYPES = [

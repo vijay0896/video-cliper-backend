@@ -198,8 +198,8 @@ export class AiReelsService {
       durationSeconds = 45,
       mode = AI_REELS_MODES.TECH_EXPLAINER,
       visualStyle = 'dark_tech',
-      voiceName = 'en-US-AndrewMultilingualNeural',
-      voiceStyle = 'energetic',
+      voiceName = 'Charon',
+      voiceStyle = 'founder_explainer',
       captions = true,
       showProgressBar = true,
     } = payload;
@@ -234,9 +234,16 @@ export class AiReelsService {
       });
       this.addLog(jobId, `Storyboard ready: ${scenes.length} animated scenes (${visualStyle})`);
 
-      // 2. Generate Edge Neural TTS MP3s + synced wordTimings
-      this.addLog(jobId, `Synthesizing free Edge Neural TTS (${voiceName} · ${voiceStyle})...`);
-      const voiceovers = await generateAllScenesVoiceover({
+      // 2. Synthesize Hybrid Voiceover (Gemini Studio Batch Primary -> Edge Neural TTS Fallback)
+      let aiBeta = null;
+      try {
+        ({ aiBeta } = createAiReelsClients(customApiKey));
+      } catch {
+        aiBeta = null;
+      }
+
+      this.addLog(jobId, `Synthesizing voiceover (${voiceName} · ${voiceStyle})...`);
+      const voiceovers = await generateAllScenesVoiceover(aiBeta, {
         scenes,
         voiceName,
         voiceStyle,
@@ -287,6 +294,8 @@ export class AiReelsService {
           mode,
           visualStyle,
           voiceName,
+          voiceStyle,
+          voiceEngine: voiceovers[0]?.engine || 'unknown',
           video_url: videoUrl,
           filename: finalFilename,
           sceneCount: hydratedScenes.length,

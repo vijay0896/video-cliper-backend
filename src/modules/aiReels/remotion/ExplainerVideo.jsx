@@ -43,7 +43,7 @@ const SceneFrame = ({
   theme,
   captions,
   showProgressBar,
-  whooshUrl,
+  sfxUrl,
 }) => {
   const localFrame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -72,8 +72,8 @@ const SceneFrame = ({
   return (
     <AbsoluteFill>
       {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}
-      {whooshUrl ? (
-        <Audio src={whooshUrl} volume={0.18} onError={() => {}} />
+      {sfxUrl && sceneIndex > 0 ? (
+        <Audio src={sfxUrl} volume={0.18} onError={() => {}} />
       ) : null}
 
       {showProgressBar && (
@@ -226,7 +226,7 @@ export const ExplainerVideo = ({
   captions = true,
   showProgressBar = true,
   bgmUrl = null,
-  whooshUrl = null,
+  sfxUrl = null,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -257,7 +257,7 @@ export const ExplainerVideo = ({
     >
       {/* Optional Ambient Background Music Loop */}
       {bgmUrl ? (
-        <Audio src={bgmUrl} loop volume={0.08} onError={() => {}} />
+        <Audio src={bgmUrl} loop volume={0.09} onError={() => {}} />
       ) : null}
 
       {/* Subtle Animated Tech Grid Background */}
@@ -313,7 +313,7 @@ export const ExplainerVideo = ({
             theme={theme}
             captions={captions}
             showProgressBar={showProgressBar}
-            whooshUrl={whooshUrl}
+            sfxUrl={sfxUrl}
           />
         </Sequence>
       ))}

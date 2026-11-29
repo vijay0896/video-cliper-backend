@@ -2,47 +2,51 @@ import { TECH_ICON_NAMES, VALID_ITEM_ACCENTS, VALID_SCENE_TYPES, VISUAL_STYLES }
 
 /**
  * @file aiReels.prompts.js
- * @description System-design & tech explainer Gemini prompt builders with Dual-Track narration/ttsText and Remotion motionPlan storyboarding.
+ * @description Founder/ad-rhythm tech scriptwriting & dual-track Devanagari/Roman Remotion storyboard prompts.
  */
 
 /**
- * Builds a punchy tech / system-design explainer script prompt calibrated to target spoken duration.
- * Structure: Real-world hook -> why naive approach fails -> core architecture -> crisp takeaway.
+ * Builds a punchy product-ad / founder-explainer Reels script prompt calibrated to target spoken duration.
+ * Uses short 6-10 word conversational urban Hinglish beats with zero long flat paragraphs.
  * @param {object} params
  * @param {string} params.topic
  * @param {number} [params.durationSeconds=45]
  * @param {'hinglish'|'hindi'|'english'} [params.language='hinglish']
- * @param {'energetic'|'storytelling'|'suspense'|'calm'} [params.tone='energetic']
+ * @param {'founder_explainer'|'energetic'|'storytelling'|'calm'} [params.tone='founder_explainer']
  * @returns {string}
  */
 export const buildScriptWriterPrompt = ({
   topic,
   durationSeconds = 45,
   language = 'hinglish',
-  tone = 'energetic',
+  tone = 'founder_explainer',
 }) => {
   const approxWords = Math.round(durationSeconds * 2.4);
   const langRule =
     language === 'hinglish'
-      ? 'Write in crisp, conversational Roman Hinglish (Roman Hindi + everyday English engineering terms like latency, switch, cache, ledger, shard — e.g., "Socho aapne UPI se ₹500 bheje, aur 2 second mein payment confirm ho gaya...").'
+      ? 'Write in natural urban conversational Hinglish (Hindi grammar + everyday English tech words — e.g., "Pehla... server load dekho. Doosra... cache hit kaise hota hai. Na line, na wait!").'
       : language === 'hindi'
-        ? 'Write in modern spoken Hindi (Devanagari script) keeping standard technical terms crisp and natural.'
-        : 'Write in crisp, high-retention conversational Indian Tech English suitable for system-design Reels and YouTube Shorts.';
+        ? 'Write in crisp spoken Hindi (Devanagari script) keeping modern tech words natural and punchy.'
+        : 'Write in crisp, punchy conversational Indian Tech English suitable for system-design Reels and Shorts.';
 
-  return `You are a top tech & system-design short-form creator (style: punchy visual explainers like ByteByteGo / Saurabh at Scale).
-Write a ${durationSeconds}-second vertical Reel/Short voiceover script explaining: "${topic}".
+  return `You are a sharp Indian tech founder and ad-style explainer creator (inspired by Saurabh at Scale / ByteByteGo).
+Write a ${durationSeconds}-second vertical Reel voiceover script explaining: "${topic}".
 
-Narrative Structure (STRICTLY follow this arc):
-1. Real-World Hook (first 3-5 seconds): relatable scenario, surprising scale number, or real engineering failure.
-2. Why the Naive Approach Fails: pinpoint the exact bottleneck (locking, O(N) scan, single DB overload, batch queue delay, etc.).
-3. Core Architecture Solution: explain step-by-step how production systems solve it cleanly using layers, routing, caching, or atomic flows.
-4. Crisp Takeaway: memorable 1-line engineering insight or interview punchline.
+Rhythm & Pacing Style (CRITICAL):
+- Write in punchy product-ad / founder-explainer rhythm: short 6 to 10 word conversational beats!
+- Use crisp rhythmic transitions ("Pehla...", "Doosra...", "Na line, na wait...", "Seedha ek lookup!").
+- ZERO long flat paragraphs or boring textbook definitions.
+- Arc:
+  1. Scroll-stopping real-world hook (3-4s)
+  2. Exact naive bottleneck (why it breaks)
+  3. Core architecture flow in crisp steps
+  4. Punchy closing engineering takeaway
 
 Requirements:
-- Target word count: strictly around ${approxWords} words (spoken naturally in ~${durationSeconds}s).
-- Delivery tone: ${tone} (fast-paced, engaging, crisp sentences).
+- Target length: strictly around ${approxWords} words (~${durationSeconds} seconds spoken).
+- Delivery vibe: ${tone}.
 - ${langRule}
-- Output ONLY the spoken script text (NO stage directions, NO "[Scene 1]", NO markdown headings, NO hashtags, NO emojis).`;
+- Output ONLY the spoken narration script text (NO stage directions, NO "[Scene 1]", NO markdown headings, NO hashtags, NO emojis).`;
 };
 
 /**
@@ -72,25 +76,24 @@ INPUT SCRIPT:
 ${script}
 """
 
-DUAL-TRACK SPEECH & CAPTION REQUIREMENT (CRITICAL FOR NATURAL PRONUNCIATION):
+DUAL-TRACK SPEECH & CAPTION REQUIREMENT (CRITICAL):
 Every scene object MUST contain BOTH:
-1. "narration": Clean Roman Hinglish (or original English) line used ONLY for crisp on-screen WordCaptions (e.g., "Socho aapne UPI se ₹500 bheje, aur 2 second mein IMPS se fast confirm ho gaya.").
-2. "ttsText": Natural spoken Devanagari Hindi phonetics of the EXACT SAME line for Neural TTS voiceover:
-   - Convert ALL Hindi/Hinglish words cleanly into natural spoken Devanagari.
-   - Spell out tech acronyms letter-by-letter phonetically so TTS never slurs or mispronounces them (e.g., "IMPS" -> "आई एम पी एस", "UPI" -> "यू पी आई", "API" -> "ए पी आई", "DNS" -> "डी एन एस", "SQL" -> "एस क्यू एल", "ACID" -> "एसिड", "H3" -> "एच थ्री").
-   - Transliterate tricky English loanwords phonetically (e.g., "naive" -> "नाइव", "latency" -> "लेटेंसी", "shard" -> "शार्ड", "cache" -> "कैश", "router" -> "राउटर").
-   - Spell out numbers naturally in spoken Hindi (e.g., "500" -> "पांच सौ", "2 second" -> "दो सेकंड", "10M" -> "दस मिलियन", "₹500" -> "पांच सौ रुपये").
-   - Include natural commas (,) for crisp conversational micro-pauses!
+1. "narration": Clean Roman Hinglish (or original English) used strictly for on-screen WordCaptions (e.g., "Socho aapne UPI se ₹500 bheje, aur 2 second mein IMPS confirm ho gaya.").
+2. "ttsText": Natural spoken version optimized for realistic Indian TTS pronunciation:
+   - Write Hindi words in crisp Devanagari script while keeping common natural English tech words comfortable to speak (e.g., browser, server, cache, API gateway) OR phonetic Devanagari where needed.
+   - Spell out tricky acronyms phonetically (e.g., "UPI" -> "यू पी आई", "IMPS" -> "आई एम पी एस", "DNS" -> "डी एन एस", "SQL" -> "एस क्यू एल").
+   - Spell out numbers in spoken Hindi (e.g., "500" -> "पांच सौ", "₹500" -> "पांच सौ रुपये", "2 second" -> "दो सेकंड", "10M" -> "दस मिलियन").
+   - Use commas (,) and dashes (—) for natural breathing micro-pauses and ad-explainer emphasis!
 
 AVAILABLE SCENE TYPES (STRICTLY vary sceneType across consecutive scenes so visuals NEVER repeat back-to-back!):
 - "hook_card": High-impact opening stat, question, or production challenge card (best for Scene 1).
 - "architecture_flow": 2-4 system nodes connected by animated data-packet arrows with a short uppercase "connectorLabel" (e.g., "ROUTES TO", "VERIFIES", "PUBLISHES").
 - "layer_stack": Stacked vertical architecture tiers sliding in sequentially with layer badges (e.g., L1 Edge, L2 Cache, L3 DB).
 - "lookup_table": Monospace routing / shard / index lookup table rows with highlighted active match.
-- "comparison_split": Contrasts Naive/Problem vs Production/Solution. For "comparison_split", ALWAYS return DISTINCT, NON-DUPLICATE arrays:
+- "comparison_split": Contrasts Naive/Problem vs Production/Solution. ALWAYS return DISTINCT, NON-DUPLICATE arrays:
   * "problemItems": 1-2 items showing why the naive approach fails (each with "accent": "red")
   * "solutionItems": 1-2 DIFFERENT items showing how the production architecture solves it (each with "accent": "emerald")
-  * NEVER copy or repeat the same item title across problemItems and solutionItems!
+  * NEVER duplicate identical titles across problemItems and solutionItems!
 - "recap_list": Numbered key architectural takeaways popping in one by one (best for final scene).
 
 AVAILABLE ICONS (use ONLY values from this list):
@@ -103,7 +106,7 @@ STRICT OUTPUT RULES:
 1. "scenes" length must be between 3 and 16. Each "targetSeconds" must be between 3 and 20.
 2. Every scene MUST include: "index", "narration", "ttsText", "targetSeconds", and "motionPlan":
    - "sceneType": one of ${JSON.stringify(VALID_SCENE_TYPES)} (NEVER use the same sceneType on two consecutive scenes!)
-   - "pillTag": short UPPERCASE badge, 1-3 words (e.g., "INTERVIEW Q", "BOTTLENECK", "LAYER STACK", "SHARD LOOKUP", "CORE FLOW", "RECAP")
+   - "pillTag": short UPPERCASE badge, 1-3 words
    - "headline": bold 3-7 word technical title for the top stage
    - "takeaway": short 4-9 word highlight strip shown below the diagram
    - "connectorLabel": short uppercase verb between nodes (used in architecture_flow, optional otherwise)
@@ -117,8 +120,8 @@ STRICT OUTPUT RULES:
   "scenes": [
     {
       "index": 1,
-      "narration": "Socho aapne UPI se ₹500 bheje aur 2 second mein confirm ho gaya.",
-      "ttsText": "सोचो आपने यू पी आई से पांच सौ रुपये भेजे, और दो सेकंड में कन्फर्म हो गया!",
+      "narration": "Socho aapne UPI se ₹500 bheje, aur 2 second mein confirm!",
+      "ttsText": "सोचो — आपने यू पी आई से पांच सौ रुपये भेजे, और दो सेकंड में कन्फर्म!",
       "targetSeconds": ${avgSec},
       "motionPlan": {
         "sceneType": "hook_card",

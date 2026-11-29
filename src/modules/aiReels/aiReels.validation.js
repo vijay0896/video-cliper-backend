@@ -9,7 +9,7 @@ import {
 
 /**
  * @file aiReels.validation.js
- * @description Zod validation schemas for Free-Tier Tech Explainer AI Reels API endpoints.
+ * @description Zod validation schemas for AI Tech Explainer Reels API endpoints.
  */
 
 const emptyToUndefined = (val) => (val === '' || val === null || val === undefined ? undefined : val);
@@ -21,11 +21,13 @@ const optionalString = z.preprocess(
 
 const visualStyleKeys = Object.keys(VISUAL_STYLES);
 
+const VOICE_STYLE_ENUM = z.enum(['founder_explainer', 'energetic', 'storytelling', 'calm']);
+
 export const generateScriptSchema = z.object({
   topic: z.string().trim().min(3, 'Topic must be at least 3 characters').max(500),
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
-  tone: z.enum(['energetic', 'storytelling', 'suspense', 'calm']).default('energetic'),
+  tone: VOICE_STYLE_ENUM.default('founder_explainer'),
   geminiApiKey: optionalString,
 });
 
@@ -84,8 +86,8 @@ export const generateReelSchema = z.object({
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   mode: z.enum([AI_REELS_MODES.TECH_EXPLAINER]).default(AI_REELS_MODES.TECH_EXPLAINER),
   visualStyle: z.enum(visualStyleKeys).default('dark_tech'),
-  voiceName: z.string().trim().default('en-US-AndrewMultilingualNeural'),
-  voiceStyle: z.enum(['energetic', 'storytelling', 'suspense', 'calm']).default('energetic'),
+  voiceName: z.string().trim().default('Charon'),
+  voiceStyle: VOICE_STYLE_ENUM.default('founder_explainer'),
   captions: z.boolean().default(true),
   showProgressBar: z.boolean().default(true),
   geminiApiKey: optionalString,

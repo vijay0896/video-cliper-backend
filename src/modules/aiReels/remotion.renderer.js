@@ -24,9 +24,11 @@ const PUBLIC_AUDIO_DIR = path.resolve(__dirname, '..', '..', '..', 'public', 'au
 const resolveOptionalAudioAssets = () => {
   const bgmExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'bgm.mp3'));
   const whooshExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'whoosh.mp3'));
+  const popExists = fs.existsSync(path.join(PUBLIC_AUDIO_DIR, 'pop.mp3'));
+  const sfxFilename = whooshExists ? 'whoosh.mp3' : popExists ? 'pop.mp3' : null;
   return {
     bgmUrl: bgmExists ? `http://127.0.0.1:${env.PORT}/audio/bgm.mp3` : null,
-    whooshUrl: whooshExists ? `http://127.0.0.1:${env.PORT}/audio/whoosh.mp3` : null,
+    sfxUrl: sfxFilename ? `http://127.0.0.1:${env.PORT}/audio/${sfxFilename}` : null,
   };
 };
 
@@ -114,7 +116,7 @@ export const renderExplainerReel = async ({
       motionPlan: scene.motionPlan,
     }));
 
-    const { bgmUrl, whooshUrl } = resolveOptionalAudioAssets();
+    const { bgmUrl, sfxUrl } = resolveOptionalAudioAssets();
 
     const inputProps = {
       title: title || 'Tech Explainer Reel',
@@ -122,7 +124,7 @@ export const renderExplainerReel = async ({
       captions: Boolean(captions),
       showProgressBar: Boolean(showProgressBar),
       bgmUrl,
-      whooshUrl,
+      sfxUrl,
       scenes: remotionScenes,
     };
 
