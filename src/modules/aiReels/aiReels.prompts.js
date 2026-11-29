@@ -279,20 +279,26 @@ ${parityRule}
   * "paths": 3 to 7 directed spline connections { "fromId": "...", "toId": "...", "color": "#38BDF8" } connecting entities seamlessly.
 
 PER-SCENE 3D CAMERA, ANIMATION & HUD RULES ("dioramaPlan"):
-For every scene (strictly matching action props & animations):
+For every scene (strictly VARY "actionType" across consecutive scenes — never repeat the same actionType back-to-back!):
 - "focusEntityId": id from "worldEntities" that the isometric camera smoothly pans and zooms toward.
-- "cameraZoom": float from 1.0 (wide stage overview) to 1.45 (close-up on bottleneck/action).
+- "cameraZoom": float between 1.12 and 1.48 (vary smoothly across scenes so camera tracks the story dynamically).
 - "actionType": strictly one of ${JSON.stringify(VALID_ACTION_TYPES)}:
-  * "move_packet": animates a glowing packet or moving rider along the spline path from actionData.fromId -> actionData.toId
-  * "fill_bucket" / "drain_bucket": fills or drains glowing gold tokens inside a "bucket" entity (use actionData.fillRatio 0.0..1.0)
-  * "gate_open" / "gate_block": opens (green) or slams shut (red) a barrier boom-gate on a gateway/server (actionData.badgeText: e.g. "200 OK" or "429 BLOCKED")
-  * "radar_pulse": emits expanding sonar/radar rings around focusEntityId (actionData.radius: 1.5..3.5)
-  * "highlight_entity": spotlights focusEntityId with glowing base halo
-- "actionData": object supporting { "fromId", "toId", "fillRatio", "radius", "badgeText" }
-- "hudCard": floating dark glassmorphic overlay card shown in upper-mid frame (never blocking center 3D stage):
-  * "pillTag": 1-3 UPPERCASE words (e.g. "TRAFFIC SPIKE", "GATEWAY CHECK", "FAILURE RECOVERY")
-  * "title": sharp 3-6 word engineering headline
-  * "metrics": 1 to 3 crisp status chips, each either string ("LATENCY: 12ms") or { "label": "STATE", "value": "429 BLOCKED", "status": "danger" | "ok" | "warn" | "info" }
+  * "move_packet": animates a glowing 3D data sphere + trailing energy beam along the spline from actionData.fromId -> actionData.toId (ALWAYS provide concise "badgeText" like "google.com?" or "142.250.x.x")
+  * "radar_pulse": emits expanding 3D concentric glowing rings around focusEntityId (ideal for DNS lookups, Anycast edge routing, cache checks; actionData.radius: 1.8..3.4)
+  * "shield_lock": renders an animated glowing translucent 3D protective shield dome over focusEntityId with badgeText like "DNSSEC VERIFIED" or "HSM SEAL"
+  * "gate_open" / "gate_block": animates a 3D boom-barrier arm + glowing status dome (actionData.badgeText: "200 OK", "TTL: 300s", or "429 BLOCKED")
+  * "fill_bucket" / "drain_bucket": smoothly raises or drains glowing gold tokens inside a "bucket" entity (use actionData.fillRatio 0.0..1.0)
+  * "highlight_entity": spotlights focusEntityId with a pulsing halo
+- "actionData": { "fromId", "toId", "fillRatio", "radius", "badgeText" }
+- "hudCard": rich upper-frame glassmorphic card shown above the 3D diorama:
+  * "pillTag": numbered uppercase category tag (e.g. "01 · LOCAL CACHE", "04 · DNSSEC SEAL")
+  * "title": bold 3-6 word headline
+  * "metrics": STRICTLY 2 to 3 structured key-value status pills — e.g.:
+    [
+      { "label": "Query", "value": "google.com", "status": "info" },
+      { "label": "Cache", "value": "MISS → ISP", "status": "warn" },
+      { "label": "Latency", "value": "12 ms", "status": "ok" }
+    ]
 - "statusBarText": short 4-7 word bottom-left engineering takeaway pill.
 
 Output STRICTLY valid JSON ONLY (zero markdown code fences or prose):
@@ -319,18 +325,19 @@ Output STRICTLY valid JSON ONLY (zero markdown code fences or prose):
       "targetSeconds": ${avgSec},
       "dioramaPlan": {
         "focusEntityId": "api_gateway",
-        "cameraZoom": 1.15,
+        "cameraZoom": 1.16,
         "actionType": "move_packet",
-        "actionData": { "fromId": "user_app", "toId": "api_gateway", "badgeText": "REQ IN" },
+        "actionData": { "fromId": "user_app", "toId": "api_gateway", "badgeText": "google.com?" },
         "hudCard": {
-          "pillTag": "THE CHALLENGE",
-          "title": "10K Requests Per Second",
+          "pillTag": "01 · LOCAL CACHE",
+          "title": "Browser Checks Local Cache",
           "metrics": [
-            { "label": "RATE", "value": "10,000 RPS", "status": "warn" },
-            { "label": "TARGET", "value": "Gateway Gate", "status": "info" }
+            { "label": "Query", "value": "google.com", "status": "info" },
+            { "label": "Cache", "value": "MISS → ISP", "status": "warn" },
+            { "label": "Latency", "value": "12 ms", "status": "ok" }
           ]
         },
-        "statusBarText": "Requests queue before reaching core workers"
+        "statusBarText": "Query routes to ISP recursive resolver"
       }
     }
   ]

@@ -12,6 +12,12 @@ import { getSceneDurationFrames } from './stagger.js';
 import { IsometricWorld } from './isometric/IsometricWorld.jsx';
 import { FloatingHudLayer } from './isometric/FloatingHudLayer.jsx';
 
+const clampZoom = (val, fallback = 1.16) => {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.max(1.12, Math.min(1.48, num));
+};
+
 export const IsometricExplainerVideo = ({
   environment,
   worldMap = { worldEntities: [], paths: [] },
@@ -54,14 +60,17 @@ export const IsometricExplainerVideo = ({
   const camSpring = spring({
     frame: localFrame,
     fps,
-    config: { damping: 18, stiffness: 75 },
+    config: { damping: 18, stiffness: 70 },
   });
 
   const activeFocus = entitiesById.get(activeEntry?.scene?.dioramaPlan?.focusEntityId);
   const prevFocus = entitiesById.get(prevEntry?.scene?.dioramaPlan?.focusEntityId) || activeFocus;
 
-  const targetZoom = Number(activeEntry?.scene?.dioramaPlan?.cameraZoom) || 1.15;
-  const prevZoom = Number(prevEntry?.scene?.dioramaPlan?.cameraZoom) || targetZoom;
+  const targetZoom = clampZoom(activeEntry?.scene?.dioramaPlan?.cameraZoom, 1.24);
+  const prevZoom =
+    activeEntry?.idx === 0
+      ? Math.max(1.06, Number((targetZoom - 0.08).toFixed(2)))
+      : clampZoom(prevEntry?.scene?.dioramaPlan?.cameraZoom, 1.14);
 
   const cameraTarget = {
     x: interpolate(camSpring, [0, 1], [prevFocus?.x || 0, activeFocus?.x || 0]),
@@ -73,7 +82,6 @@ export const IsometricExplainerVideo = ({
     <AbsoluteFill style={{ backgroundColor: environment?.bg || '#0F1622', overflow: 'hidden' }}>
       {bgmUrl ? <Audio src={bgmUrl} loop volume={0.07} onError={() => {}} /> : null}
 
-      {/* Note: also pass whoosh/pop micro-SFX reliably across scenes */}
       {timeline.map(({ scene, idx, startFrame, durationFrames }) => (
         <Sequence key={scene.index || idx} from={startFrame} durationInFrames={durationFrames}>
           {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}
@@ -96,6 +104,9 @@ export const IsometricExplainerVideo = ({
           scene={activeEntry.scene}
           sceneIndex={activeEntry.idx}
           totalScenes={timeline.length}
+          worldMap={worldMap}
+          cameraTarget={cameraTarget}
+          globalFrame={frame}
           localFrame={localFrame}
           sceneFrames={activeEntry.durationFrames}
           environment={environment}

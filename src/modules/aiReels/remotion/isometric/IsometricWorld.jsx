@@ -1,22 +1,16 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
-import { interpolate, useVideoConfig } from 'remotion';
+import { useVideoConfig } from 'remotion';
+import { applyIsoCameraTransform, getPacketTrajectory } from './isoCamera.js';
 import { WorldEntityPrefab } from './LowPolyPrefabs.jsx';
-
-const BASE_ISO_ZOOM = 84;
 
 const CameraRig = ({ targetX, targetZ, zoom }) => {
   const { camera } = useThree();
 
-  useEffect(() => {
-    const camDist = 14;
-    camera.position.set(targetX + camDist, camDist, targetZ + camDist);
-    camera.lookAt(targetX, 0.4, targetZ);
-    camera.zoom = BASE_ISO_ZOOM * zoom;
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+  useLayoutEffect(() => {
+    applyIsoCameraTransform(camera, { x: targetX, z: targetZ, zoom });
   }, [camera, targetX, targetZ, zoom]);
 
   return null;
@@ -27,28 +21,34 @@ const ScenePlatform = ({ environment }) => {
 
   return (
     <group>
-      {/* Primary Ground Slab */}
+      {/* Primary Raised Beveled Slate Ground Slab */}
       <mesh position={[0, -0.35, 0]} receiveShadow>
         <boxGeometry args={[12.4, 0.7, 12.4]} />
-        <meshStandardMaterial color={environment.ground} roughness={0.85} metalness={0.08} />
+        <meshStandardMaterial color={environment.ground} roughness={0.78} metalness={0.12} />
       </mesh>
 
       {/* Deeper Beveled Base Plinth */}
       <mesh position={[0, -0.78, 0]}>
-        <boxGeometry args={[12.8, 0.24, 12.8]} />
-        <meshStandardMaterial color={environment.groundRim} roughness={0.9} />
+        <boxGeometry args={[12.85, 0.24, 12.85]} />
+        <meshStandardMaterial color={environment.groundRim} roughness={0.85} />
       </mesh>
 
-      {/* Subtle Isometric Architectural Grid Strips */}
+      {/* Subtle Glowing Top Rim Edge Accent */}
+      <mesh position={[0, -0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[8.55, 8.68, 4]} />
+        <meshBasicMaterial color={environment.roadLine} transparent opacity={0.45} />
+      </mesh>
+
+      {/* High-Contrast Architectural Grid Strips */}
       {gridOffsets.map((offset, i) => (
         <React.Fragment key={i}>
-          <mesh position={[offset, 0.004, 0]}>
-            <boxGeometry args={[0.025, 0.006, 11.8]} />
-            <meshBasicMaterial color={environment.gridColor} transparent opacity={0.55} />
+          <mesh position={[offset, 0.006, 0]}>
+            <boxGeometry args={[0.032, 0.006, 11.8]} />
+            <meshBasicMaterial color={environment.gridColor} transparent opacity={0.92} />
           </mesh>
-          <mesh position={[0, 0.004, offset]}>
-            <boxGeometry args={[11.8, 0.006, 0.025]} />
-            <meshBasicMaterial color={environment.gridColor} transparent opacity={0.55} />
+          <mesh position={[0, 0.006, offset]}>
+            <boxGeometry args={[11.8, 0.006, 0.032]} />
+            <meshBasicMaterial color={environment.gridColor} transparent opacity={0.92} />
           </mesh>
         </React.Fragment>
       ))}
@@ -75,18 +75,25 @@ const SplinePathsAndPackets = ({
           const midZ = (from.z + to.z) / 2;
           const curve = new THREE.QuadraticBezierCurve3(
             new THREE.Vector3(from.x, 0.14, from.z),
-            new THREE.Vector3(midX, 0.42, midZ),
+            new THREE.Vector3(midX, 0.45, midZ),
             new THREE.Vector3(to.x, 0.14, to.z)
           );
-          return { ...p, curve, geometry: new THREE.TubeGeometry(curve, 24, 0.048, 8, false) };
+          return {
+            ...p,
+            roadGeometry: new THREE.TubeGeometry(curve, 24, 0.11, 8, false),
+            glowGeometry: new THREE.TubeGeometry(curve, 24, 0.046, 8, false),
+          };
         })
         .filter(Boolean),
     [paths, entitiesById]
   );
 
-  useEffect(
+  useLayoutEffect(
     () => () => {
-      curves.forEach((c) => c.geometry.dispose());
+      curves.forEach((c) => {
+        c.roadGeometry.dispose();
+        c.glowGeometry.dispose();
+      });
     },
     [curves]
   );
@@ -98,73 +105,81 @@ const SplinePathsAndPackets = ({
 
   const packetData = useMemo(() => {
     if (actionType !== 'move_packet' || !fromEnt || !toEnt) return null;
-    const cycleFrames = Math.max(45, Math.round(sceneFrames * 0.55));
-    const cycleProgress = (localFrame % cycleFrames) / cycleFrames;
-    const t = interpolate(cycleProgress, [0, 1], [0, 1], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(fromEnt.x, 0.25, fromEnt.z),
-      new THREE.Vector3((fromEnt.x + toEnt.x) / 2, 0.65, (fromEnt.z + toEnt.z) / 2),
-      new THREE.Vector3(toEnt.x, 0.25, toEnt.z)
-    );
-    const point = curve.getPoint(t);
-    const tangent = curve.getTangent(t);
-    const yaw = Math.atan2(tangent.x, tangent.z);
-    return {
-      point,
-      yaw,
-      isRider: fromEnt.type === 'rider' || toEnt.type === 'rider',
-    };
+    return getPacketTrajectory(fromEnt, toEnt, localFrame, sceneFrames);
   }, [actionType, fromEnt, toEnt, localFrame, sceneFrames]);
 
   return (
     <group>
       {curves.map((item, idx) => (
-        <mesh key={idx} geometry={item.geometry}>
-          <meshStandardMaterial
-            color={item.color || environment.accentSecondary}
-            emissive={item.color || environment.accentSecondary}
-            emissiveIntensity={0.45}
-            roughness={0.3}
-          />
-        </mesh>
+        <React.Fragment key={idx}>
+          <mesh geometry={item.roadGeometry} receiveShadow>
+            <meshStandardMaterial color={environment.roadLine || '#384D70'} roughness={0.7} />
+          </mesh>
+          <mesh geometry={item.glowGeometry}>
+            <meshStandardMaterial
+              color={item.color || environment.accentSecondary}
+              emissive={item.color || environment.accentSecondary}
+              emissiveIntensity={0.65}
+              roughness={0.25}
+            />
+          </mesh>
+        </React.Fragment>
       ))}
 
-      {packetData &&
-        (packetData.isRider ? (
-          <group
-            position={[packetData.point.x, packetData.point.y, packetData.point.z]}
-            rotation={[0, packetData.yaw, 0]}
-          >
-            <mesh position={[0, 0.14, 0]} castShadow>
-              <boxGeometry args={[0.32, 0.18, 0.54]} />
-              <meshStandardMaterial color={environment.accentPrimary} roughness={0.35} />
-            </mesh>
-            <mesh position={[0, 0.34, -0.1]} castShadow>
-              <boxGeometry args={[0.28, 0.26, 0.26]} />
-              <meshStandardMaterial color="#FBBF24" emissive="#F59E0B" emissiveIntensity={0.35} />
-            </mesh>
-          </group>
-        ) : (
-          <group position={[packetData.point.x, packetData.point.y, packetData.point.z]}>
-            <mesh castShadow>
-              <sphereGeometry args={[0.24, 18, 18]} />
-              <meshStandardMaterial
-                color={environment.accentPrimary}
-                emissive={environment.accentPrimary}
-                emissiveIntensity={1.1}
+      {packetData && (
+        <>
+          {/* Trailing Energy Beam Spheres */}
+          {packetData.trail.map((pt, tIdx) => (
+            <mesh
+              key={`trail-${tIdx}`}
+              position={[pt.x, pt.y, pt.z]}
+              scale={[0.72 - tIdx * 0.18, 0.72 - tIdx * 0.18, 0.72 - tIdx * 0.18]}
+            >
+              <sphereGeometry args={[0.2, 14, 14]} />
+              <meshBasicMaterial
+                color={environment.accentSecondary || '#38BDF8'}
+                transparent
+                opacity={0.7 - tIdx * 0.2}
               />
             </mesh>
-          </group>
-        ))}
+          ))}
+
+          {/* Primary Packet Sphere or Delivery Rider */}
+          {packetData.isRider ? (
+            <group
+              position={[packetData.head.x, packetData.head.y, packetData.head.z]}
+              rotation={[0, packetData.yaw, 0]}
+            >
+              <mesh position={[0, 0.14, 0]} castShadow>
+                <boxGeometry args={[0.34, 0.18, 0.56]} />
+                <meshStandardMaterial color={environment.accentPrimary} roughness={0.35} />
+              </mesh>
+              <mesh position={[0, 0.34, -0.1]} castShadow>
+                <boxGeometry args={[0.28, 0.26, 0.26]} />
+                <meshStandardMaterial color="#FBBF24" emissive="#F59E0B" emissiveIntensity={0.45} />
+              </mesh>
+            </group>
+          ) : (
+            <group position={[packetData.head.x, packetData.head.y, packetData.head.z]}>
+              <mesh castShadow>
+                <sphereGeometry args={[0.25, 18, 18]} />
+                <meshStandardMaterial
+                  color={environment.accentPrimary}
+                  emissive={environment.accentPrimary}
+                  emissiveIntensity={1.25}
+                />
+              </mesh>
+            </group>
+          )}
+        </>
+      )}
     </group>
   );
 };
 
 /**
- * Full-bleed Remotion ThreeCanvas rendering the 3D Isometric Diorama stage with deterministic camera motion.
+ * Full-bleed Remotion ThreeCanvas rendering the 3D Isometric Diorama stage with
+ * zero Three.js shadow deprecation warnings (PCFShadowMap) and deterministic camera motion.
  */
 export const IsometricWorld = ({
   worldMap,
@@ -188,11 +203,11 @@ export const IsometricWorld = ({
   return (
     <ThreeCanvas
       orthographic
-      shadows
+      shadows={{ enabled: true, type: THREE.PCFShadowMap }}
       width={width}
       height={height}
       style={{ backgroundColor: environment.bg }}
-      camera={{ position: [14, 14, 14], zoom: BASE_ISO_ZOOM, near: 0.1, far: 200 }}
+      camera={{ position: [14.5, 15, 14.5], zoom: 88, near: 0.1, far: 200 }}
     >
       <CameraRig
         targetX={cameraTarget.x}
@@ -200,18 +215,24 @@ export const IsometricWorld = ({
         zoom={cameraTarget.zoom}
       />
 
-      <ambientLight intensity={environment.ambientIntensity || 0.72} />
+      <ambientLight intensity={environment.ambientIntensity || 0.86} />
       <directionalLight
-        position={[10, 18, 8]}
-        intensity={environment.keyLightIntensity || 1.35}
+        position={[11, 19, 9]}
+        intensity={environment.keyLightIntensity || 1.6}
         castShadow
         shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+        shadow-camera-left={-7.5}
+        shadow-camera-right={7.5}
+        shadow-camera-top={7.5}
+        shadow-camera-bottom={-7.5}
       />
-      <directionalLight position={[-8, 6, -10]} intensity={0.42} color={environment.accentSecondary} />
+      <directionalLight
+        position={[-9, 7, -11]}
+        intensity={0.75}
+        color={environment.accentSecondary}
+      />
 
       <ScenePlatform environment={environment} />
       <SplinePathsAndPackets
@@ -231,6 +252,8 @@ export const IsometricWorld = ({
           actionType={activePlan?.actionType}
           actionData={activePlan?.actionData}
           frame={frame}
+          localFrame={localFrame}
+          sceneFrames={sceneFrames}
         />
       ))}
     </ThreeCanvas>

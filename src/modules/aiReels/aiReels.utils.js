@@ -457,8 +457,10 @@ export const normalizeIsometricStoryboard = ({
       ? rawPlan.focusEntityId
       : fallbackEntity.id;
 
+    const rawZoom = Number(rawPlan.cameraZoom);
+    const defaultZoom = idx === 0 ? 1.14 : 1.2 + (idx % 3) * 0.12;
     const cameraZoom = Number(
-      Math.max(1.0, Math.min(1.45, Number(rawPlan.cameraZoom) || (idx === 0 ? 1.05 : 1.2))).toFixed(2)
+      Math.max(1.12, Math.min(1.48, Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : defaultZoom)).toFixed(2)
     );
 
     const actionType = VALID_ACTION_TYPES.includes(rawPlan.actionType)
@@ -510,6 +512,20 @@ export const normalizeIsometricStoryboard = ({
       .trim()
       .slice(0, 100);
 
+    const ensuredMetrics =
+      metrics.length >= 2
+        ? metrics
+        : [
+            ...(metrics.length > 0
+              ? metrics
+              : [{ label: 'Node', value: fallbackEntity.label, status: 'info' }]),
+            {
+              label: actionData.badgeText ? 'Signal' : 'Action',
+              value: actionData.badgeText || actionType.replace(/_/g, ' ').toUpperCase(),
+              status: actionType === 'gate_block' ? 'danger' : actionType === 'shield_lock' ? 'ok' : 'warn',
+            },
+          ];
+
     return {
       index: idx + 1,
       narration,
@@ -527,10 +543,7 @@ export const normalizeIsometricStoryboard = ({
         hudCard: {
           pillTag,
           title: hudTitle,
-          metrics:
-            metrics.length > 0
-              ? metrics
-              : [{ label: 'FOCUS', value: fallbackEntity.label, status: 'info' }],
+          metrics: ensuredMetrics,
         },
         statusBarText,
       },
