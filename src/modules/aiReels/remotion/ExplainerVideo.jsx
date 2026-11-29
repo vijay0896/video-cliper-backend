@@ -10,31 +10,17 @@ import {
 } from 'remotion';
 import { ProgressBar } from './components/ProgressBar.jsx';
 import { WordCaptions } from './components/WordCaptions.jsx';
+import { SimulatorRenderer } from './simulators/SimulatorRenderer.jsx';
 import { getCardStaggerFrame, getSceneDurationFrames } from './stagger.js';
-import { HookScene } from './scenes/HookScene.jsx';
-import { ArchitectureFlowScene } from './scenes/ArchitectureFlowScene.jsx';
-import { LayerStackScene } from './scenes/LayerStackScene.jsx';
-import { LookupTableScene } from './scenes/LookupTableScene.jsx';
-import { ComparisonSplitScene } from './scenes/ComparisonSplitScene.jsx';
-import { RecapScene } from './scenes/RecapScene.jsx';
 
-const SceneStage = ({ motionPlan, localFrame, sceneFrames, theme }) => {
-  switch (motionPlan?.sceneType) {
-    case 'hook_card':
-      return <HookScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
-    case 'layer_stack':
-      return <LayerStackScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
-    case 'lookup_table':
-      return <LookupTableScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
-    case 'comparison_split':
-      return <ComparisonSplitScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
-    case 'recap_list':
-      return <RecapScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
-    case 'architecture_flow':
-    default:
-      return <ArchitectureFlowScene motionPlan={motionPlan} frame={localFrame} sceneFrames={sceneFrames} theme={theme} />;
-  }
-};
+const SceneStage = ({ motionPlan, localFrame, sceneFrames, theme }) => (
+  <SimulatorRenderer
+    motionPlan={motionPlan}
+    frame={localFrame}
+    sceneFrames={sceneFrames}
+    theme={theme}
+  />
+);
 
 const SceneFrame = ({
   scene,
@@ -65,20 +51,24 @@ const SceneFrame = ({
     config: { damping: 16, stiffness: 120 },
   });
 
-  // Align pop micro-SFX triggers precisely with each card's staggered entrance
+  // Align pop micro-SFX triggers precisely with progressive beats (or card stagger)
   const popFrames = useMemo(() => {
     if (!popUrl) return [];
+    if (plan.visualizerType) {
+      const beat2 = Math.round(sceneFrames * 0.35);
+      const beat3 = Math.round(sceneFrames * 0.7);
+      return [beat2, beat3].filter((f) => f > 6 && f < sceneFrames - 12);
+    }
     const totalCards =
       plan.sceneType === 'comparison_split' ? 2 : Math.max(1, (plan.items || []).length);
     const triggers = [];
     for (let idx = 0; idx < totalCards; idx += 1) {
       const delay = getCardStaggerFrame(idx, totalCards, sceneFrames);
-      // Avoid playing pop at frame 0 when whoosh already marks the scene transition
       if (delay === 0 && sceneIndex > 0) continue;
       if (delay < sceneFrames - 12) triggers.push(delay);
     }
     return triggers;
-  }, [popUrl, plan.sceneType, plan.items, sceneFrames, sceneIndex]);
+  }, [popUrl, plan.visualizerType, plan.sceneType, plan.items, sceneFrames, sceneIndex]);
 
   const pillBg = theme.pillBg || `${theme.accentPrimary}1F`;
   const pillText = theme.pillText || theme.accentPrimary;
@@ -169,7 +159,7 @@ const SceneFrame = ({
           style={{
             margin: 0,
             fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontSize: 54,
+            fontSize: 48,
             fontWeight: 900,
             lineHeight: 1.12,
             letterSpacing: '-0.02em',
@@ -181,18 +171,18 @@ const SceneFrame = ({
         </h1>
       </div>
 
-      {/* Center Animated Architecture Stage (safe middle zone y: 268..1460, width ~960px) */}
+      {/* Center Animated Interactive Simulator Stage (safe middle zone y: 300..1540, width ~960px) */}
       <div
         style={{
           position: 'absolute',
-          top: 268,
+          top: 302,
           left: 60,
           right: 60,
-          bottom: 460,
+          bottom: 370,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
-          gap: 24,
+          gap: 20,
           zIndex: 15,
         }}
       >
@@ -302,7 +292,7 @@ export const ExplainerVideo = ({
           backgroundImage: `linear-gradient(${gridLineColor} 1px, transparent 1px), linear-gradient(90deg, ${gridLineColor} 1px, transparent 1px)`,
           backgroundSize: '64px 64px',
           transform: `translateY(${gridShiftY}px)`,
-          opacity: isLight ? 1 : 0.45,
+          opacity: isLight || theme.id === 'dark_blueprint' ? 1 : 0.45,
         }}
       />
 

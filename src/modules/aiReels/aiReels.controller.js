@@ -3,6 +3,7 @@ import { extractGeminiKey } from '../jobs/jobs.utils.js';
 import { AiReelsService } from './aiReels.service.js';
 import {
   AI_REELS_MODES,
+  DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
   VOICE_PRESETS,
   VOICE_STYLE_OPTIONS,
@@ -25,7 +26,7 @@ export class AiReelsController {
         {
           id: AI_REELS_MODES.TECH_EXPLAINER,
           label: '2D Card Explainer',
-          subtitle: 'Stacked UI cards, flowcharts & tables · Fast render',
+          subtitle: 'Dark-Blueprint interactive simulators & animated flows · Fast render',
         },
         {
           id: AI_REELS_MODES.ISOMETRIC_3D,
@@ -34,6 +35,7 @@ export class AiReelsController {
           subtitle: 'Low-poly 3D stage, moving packets/buckets & floating HUD',
         },
       ],
+      defaultVisualStyle: DEFAULT_VISUAL_STYLE,
       voices: VOICE_PRESETS,
       voiceStyles: VOICE_STYLE_OPTIONS,
       styles: Object.entries(VISUAL_STYLES).map(([id, theme]) => ({

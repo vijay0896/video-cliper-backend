@@ -124,7 +124,33 @@ export const VALID_HUD_WIDGET_TYPES = [
   'recap_checklist',
 ];
 
+export const DEFAULT_VISUAL_STYLE = 'dark_blueprint';
+
 export const VISUAL_STYLES = {
+  dark_blueprint: {
+    id: 'dark_blueprint',
+    label: 'Dark Blueprint',
+    subtitle: 'Pitch Black · Crisp White & Warm Orange',
+    isLight: false,
+    swatches: ['#090C10', '#F97316', '#10B981'],
+    bg: '#090C10',
+    gridColor: 'rgba(255, 255, 255, 0.045)',
+    ambientGlow: 'rgba(249, 115, 22, 0.14)',
+    cardBg: '#11161F',
+    cardBorder: 'rgba(255, 255, 255, 0.12)',
+    border: 'rgba(255, 255, 255, 0.12)',
+    cardShadow: '0 18px 44px rgba(0, 0, 0, 0.65)',
+    accentPrimary: '#F97316',
+    accentSecondary: '#10B981',
+    accentDanger: '#EF4444',
+    textPrimary: '#F8FAFC',
+    textMuted: '#94A3B8',
+    pillBg: 'rgba(249, 115, 22, 0.14)',
+    pillText: '#F97316',
+    captionPillBg: 'transparent',
+    captionText: '#F8FAFC',
+    captionHighlight: '#F97316',
+  },
   dark_tech: {
     id: 'dark_tech',
     label: 'Dark Tech',
@@ -291,6 +317,17 @@ export const VALID_SCENE_TYPES = [
   'recap_list',
 ];
 
+export const VALID_VISUALIZER_TYPES = [
+  'stat_counter',
+  'resource_gauge',
+  'live_data_table',
+  'node_cluster',
+  'bar_comparison',
+  'code_inspector',
+  'interview_dialogue',
+  'kinetic_recap',
+];
+
 export const VALID_ITEM_ACCENTS = ['cyan', 'amber', 'emerald', 'red', 'violet'];
 
 export const TECH_ICON_NAMES = [
@@ -310,6 +347,7 @@ export const TECH_ICON_NAMES = [
 
 export const DEFAULT_MOTION_PLAN = {
   sceneType: 'hook_card',
+  visualizerType: 'stat_counter',
   pillTag: 'REAL SCENARIO',
   headline: 'Real-World System Breakdown',
   takeaway: 'Concrete request flow across decoupled stages',

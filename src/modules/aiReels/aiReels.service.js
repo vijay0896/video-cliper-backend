@@ -10,6 +10,7 @@ import { cleanupFiles } from '../render/render.utils.js';
 import {
   AI_REELS_MODES,
   AI_REELS_PROGRESS,
+  DEFAULT_VISUAL_STYLE,
 } from './aiReels.constants.js';
 import {
   buildIsometricStoryboardPrompt,
@@ -71,7 +72,7 @@ export class AiReelsService {
       script,
       durationSeconds = 45,
       mode = AI_REELS_MODES.TECH_EXPLAINER,
-      visualStyle = 'dark_tech',
+      visualStyle = DEFAULT_VISUAL_STYLE,
       dioramaEnvironment = 'midnight_city',
       language = 'hinglish',
     },
@@ -160,7 +161,7 @@ export class AiReelsService {
       progress: AI_REELS_PROGRESS.INITIAL,
       title: payload.title || 'Tech Explainer Reel',
       mode: payload.mode || AI_REELS_MODES.TECH_EXPLAINER,
-      visualStyle: payload.visualStyle || 'dark_tech',
+      visualStyle: payload.visualStyle || DEFAULT_VISUAL_STYLE,
       logs: ['AI Reel job queued for generation'],
       scenes: payload.scenes || [],
       result: null,
@@ -240,7 +241,7 @@ export class AiReelsService {
       durationSeconds = 45,
       language = 'hinglish',
       mode = AI_REELS_MODES.TECH_EXPLAINER,
-      visualStyle = 'dark_tech',
+      visualStyle = DEFAULT_VISUAL_STYLE,
       dioramaEnvironment = 'midnight_city',
       voiceName = 'Charon',
       voiceStyle = 'founder_explainer',

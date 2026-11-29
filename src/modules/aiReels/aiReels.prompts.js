@@ -1,4 +1,5 @@
 import {
+  DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
@@ -6,6 +7,7 @@ import {
   VALID_HUD_WIDGET_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
+  VALID_VISUALIZER_TYPES,
   VISUAL_STYLES,
 } from './aiReels.constants.js';
 
@@ -56,44 +58,29 @@ export const buildScriptWriterPrompt = ({
   const approxWords = Math.round(durationSeconds * 2.4);
   const langRule =
     language === 'hinglish'
-      ? 'STRICT HINGLISH RULE: Write 100% in natural urban conversational Roman Hinglish (Hindi grammar + everyday English tech words — e.g., "NPCI ka Switch ek Air Traffic Controller ki tarah kaam karta hai!"). NEVER translate whole lines into dry textbook English.'
+      ? 'STRICT HINGLISH RULE: Write 100% in natural urban conversational Roman Hinglish (Hindi grammar + everyday English tech words — e.g., "10,000 req/sec aa gayi toh server bina crash hue kaise bachoge?"). NEVER translate whole lines into dry textbook English.'
       : language === 'hindi'
-        ? 'Write in conversational spoken Hindi (Devanagari grammar + natural English tech words like Switch, Server, Vault).'
-        : 'Write in crisp, engaging conversational Indian Tech English with vivid everyday analogies.';
+        ? 'Write in conversational spoken Hindi (Devanagari grammar + natural English tech words like Redis, Rate Limiter, Server, Token Bucket).'
+        : 'Write in crisp, engaging conversational Indian Tech English with concrete numbers and system scenarios.';
 
-  return `You are a master tech storyteller explaining complex system design so intuitively that even a first-year student or chai-tapri observer gets hooked and feels smart (like top Indian founder/engineering explainers).
-Write a ${durationSeconds}-second vertical Reel script explaining: "${topic}".
+  return `You are a Staff Systems Engineer writing a viral ${durationSeconds}-second 9:16 tech reel (Under The Hood / System Design 101 style) explaining strictly ONE topic: "${topic}".
 
-1. CURIOSITY HOOK (SCENE 1 — NO DRY DESCRIPTIONS OR TIMESTAMPS):
-- Start immediately with an everyday relatable Indian action paired with a high-stakes engineering constraint or mystery!
-  * Example: "Chai tapri pe ₹20 scan karte hi, 2 second mein 6 alag servers bina ek rupaya khoye kaise agree karte hain?"
-- Trace ONE concrete user & request across the entire reel (e.g., Ravi paying ₹20 via ravi@okaxis -> SBI -> HDFC, or Priya booking a cab on a shaky 4G signal).
-- NEVER open with a bland narrative summary or dry millisecond log.
+1. STRICT SINGLE-TOPIC DISCIPLINE (ZERO DRIFT):
+- Stay 100% focused on "${topic}" from the first word to the last word!
+- NEVER inject unrelated topics (e.g., NEVER mix UPI T+1 bank reconciliation into a Rate Limiter reel, or Docker layers into a SQL Indexing reel). Every single example, identifier, metric, and failure case MUST belong directly to "${topic}".
 
-2. ANALOGY-FIRST TECHNICAL TEACHING (ZERO DRY JARGON):
-- NEVER drop raw CS jargon or mere full-forms alone!
-- ALWAYS pair every technical term with a crisp 3-5 word everyday real-world analogy BEFORE or right alongside it:
-  * Example: HSM -> "bank ka digital vault, jise HSM kehte hain"
-  * Example: NPCI Switch -> "Air Traffic Controller ki tarah NPCI ka Switch"
-  * Example: Two-Phase Commit -> "pehle paisa freeze, pakka confirmation milte hi final cut"
-  * Example: Idempotency Key -> "double entry rokne wala unique token number"
+2. NARRATIVE ARC (Conflict -> Concrete Math -> Mechanism -> 1-Line Takeaway):
+- Beat 1 — Hook (0–6s): Open directly with an interview challenge or jarring real scale number on "${topic}" (e.g., "10,000 req/sec aa gayi toh server kaise bachoge?"). Zero generic intros ("Aaj hum seekhenge...").
+- Beat 2 — Naive Failure with Real Math (6–20s): Show WHY the obvious fix crashes using concrete numbers (e.g., "1 OS thread = megabytes of RAM, 10,000 requests pe RAM full aur server OOM crash!", or "Full table scan = 1,300 ms latency").
+- Beat 3 — Core Mechanism with Real Identifiers (20–55s): Explain 1 to 2 core mechanisms using real identifiers, routes, and thresholds directly tied to "${topic}" (e.g., "user_42", "GET /api/login", "5 tokens/sec", "429 Too Many Requests", "Redis INCR + EXPIRE", "FOREIGN KEY"). Always pair technical terms with a crisp 3-5 word everyday analogy. STRICTLY BAN vague filler like "System Burnout", "Digital Diary Tracking", or "Magic Middleware".
+- Beat 4 — 1-Line Takeaway + Specific Curiosity Question (55–70s): Close with a single crisp architectural summary line + ONE sharp topic-specific engineering question to spark debate in comments (NO motivational fluff like "Keep building" or "FINIS").
 
-3. CONFLICT -> SOLUTION ARC (NO BORING TIMELINE LOGS):
-- Replace dry timestamp lists ("0.2s this, 0.8s that, 1.6s confirmation") with dramatic "What if X breaks?" failure conflicts and how the system solves them!
-  * Example conflicts: "Par agar GPay ne tumhara PIN padh liya toh?", "Ya paisa katne ke turant baad internet cut gaya toh kya hoga?"
-- Keep technical facts 100% accurate (e.g., GPay/PhonePe never see your PIN because NPCI's encrypted Common Library sends it directly to SBI's digital vault — the bank's HSM; never invent fake buzzwords like "Zero-Knowledge Authentication").
-
-4. VALUE-FIRST EDGE-CASE RECOVERY OUTRO:
-- NEVER use motivational filler ("Keep building", "Architecture ek kala hai", "Stay curious", "FINIS").
-- Before ending, briefly teach the real recovery mechanism so viewers learn the complete failure handling (e.g., how T+1 Reconciliation & Pending Ledger Check automatically detect half-finished transfers and refund stuck money).
-- Finish with ONE sharp, specific engineering curiosity question to spark comments (e.g., "Par agar bank ka server khud 2 ghante down ho, toh auto-refund ka timer kab trigger hota hai? Comment mein batao!").
-
-5. RHYTHM & WORD BUDGET:
-- Conversational 6 to 12 word punchy spoken beats with natural curiosity & contrast ("Lekin ruko...", "Yahan aata hai asli twist!", "Isiliye system fail nahi hota.").
-- Target length: strictly around ${approxWords} words (~${durationSeconds} seconds spoken).
+3. RHYTHM & WORD BUDGET:
+- Short 6 to 12 word punchy spoken beats with sharp contrast ("Lekin yahan trap hai...", "Ab dekho magic:", "Result? Latency 13x kam.").
+- Target word count: strictly around ${approxWords} words (~${durationSeconds}s spoken).
 - Delivery tone: ${tone}.
 - ${langRule}
-- Output ONLY the spoken voiceover script text (NO "[Scene 1]", NO markdown headings, NO stage directions, NO emojis).`;
+- Output ONLY the clean spoken script text (NO "[Scene 1]", NO markdown headings, NO stage directions, NO emojis).`;
 };
 
 /**
@@ -142,16 +129,16 @@ Every scene object MUST contain BOTH:
 export const buildStoryboardPrompt = ({
   script,
   durationSeconds = 45,
-  visualStyle = 'dark_tech',
+  visualStyle = DEFAULT_VISUAL_STYLE,
   language = 'hinglish',
   sceneCount,
 }) => {
-  const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.dark_tech;
+  const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES[DEFAULT_VISUAL_STYLE];
   const targetScenes = resolveTargetSceneCount(durationSeconds, sceneCount, script);
   const avgSec = Math.max(5, Math.min(12, Math.round(durationSeconds / targetScenes)));
   const parityRule = buildParityRule(language);
 
-  return `You are a creative technical director & systems educator designing a 9:16 animated explainer reel in Remotion (${theme.label} theme).
+  return `You are a Principal Product Designer & Systems Engineer directing a Minimalist Dark-Blueprint 9:16 Interactive UI Reel in Remotion (${theme.label} theme).
 Map the input script naturally into ~${targetScenes} clean scenes (typically 4 to 8 scenes matching paragraph/sentence flow, ~${avgSec}s each, without inventing padding slides).
 
 INPUT SCRIPT:
@@ -162,66 +149,74 @@ ${script}
 STRICT SCRIPT-BOUNDARY & VERBATIM PRESERVATION RULE (CRITICAL):
 - Map ONLY the sentences actually present in INPUT SCRIPT across your scenes in exact chronological order.
 - NEVER drop, omit, paraphrase, summarize, or rewrite ANY words from INPUT SCRIPT — concatenating all scenes' "narration" fields must reproduce EVERY SINGLE WORD of INPUT SCRIPT verbatim.
-- EVERY scene split/boundary MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER cut mid-sentence across two scenes.
-- STOP IMMEDIATELY ONCE THE FINAL SENTENCE OF INPUT SCRIPT IS ASSIGNED: NEVER invent or append an extra closing scene, unscripted "Architecture Takeaways" summary, or duplicate comment-CTA slide after the user's script ends!
-- Only use "recap_list" layout on the final scene if the user's OWN final paragraph/sentence IS already a recap or closing CTA (map the user's own final CTA/question paragraph directly onto that last scene rather than adding another scene after it). If the script ends directly on a technical explanation or failure trace without a recap paragraph, end directly on the fitting sceneType ("architecture_flow", "layer_stack", "lookup_table", or "comparison_split").
+- EVERY scene split/boundary MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER slice mid-sentence.
+- STOP IMMEDIATELY ONCE THE FINAL SENTENCE OF INPUT SCRIPT IS ASSIGNED: NEVER invent extra ending, recap, or duplicate CTA scenes after INPUT SCRIPT ends!
+- Only use "kinetic_recap" on the final scene if the user's OWN final paragraph/sentence IS already a recap or closing CTA. Otherwise end directly on the fitting interactive simulator.
 
 ${parityRule}
 
-VISUAL STORYTELLING & ANALOGY RULES:
-1. ANALOGY-FIRST CARDS & CONCRETE ENTITY FLOW:
-   - Keep the SAME real-world entity/scenario running across scenes (e.g., ravi@okaxis -> ₹20 -> Air Traffic Controller / NPCI Switch -> Digital Vault / SBI HSM -> Two-Phase Ledger Commit).
-   - Card titles & subtitles MUST highlight BOTH the intuitive analogy AND the concrete technical mechanism (e.g., title: "NPCI Switch", subtitle: "Air Traffic Controller for banks" — NEVER vague labels like "Client Request", "Account ID", "Bank Core").
-2. CONFLICT -> SOLUTION PROGRESSION:
-   - Showcase failure edge cases ("What if network drops mid-transfer?") in "comparison_split" or "architecture_flow" scenes rather than plain millisecond logs.
-   - Maintain strict factual accuracy (e.g., encrypted PIN verified by issuing bank's HSM; never fake "Zero-Knowledge" claims).
-3. SHARP ENGINEERING TAGS (NO FILLER):
-   - If the final scene IS a user-scripted recap/CTA mapped to "recap_list", show 3-4 concrete takeaway cards reflecting the user's script (never prefix item titles with "1." / "2." because numbered badges render automatically).
-   - Restrict "pillTag" to sharp intuitive/engineering tags such as: "THE CHALLENGE", "ANALOGY", "SECURITY VAULT", "FAILURE TRAP", "HOW IT RECOVERS", "INTERVIEW RECAP" (STRICTLY BAN "FINIS", "CONCLUSION", or motivational fluff).
+STRICT SINGLE-TOPIC & CONCRETE DATA RULE:
+- Stay 100% locked onto the topic of INPUT SCRIPT — zero unrelated scenarios.
+- Use REAL concrete identifiers, numbers, and API/SQL strings ('user_42', 'GET /api/login', '429 BLOCKED', '1,300 ms -> 100 ms', 'SIZE: 30 MB -> 16 MB') inside every UI simulator. NEVER invent vague filler like "System Burnout" or "Digital Diary Tracking".
 
-AVAILABLE SCENE TYPES (never repeat the same sceneType on two consecutive scenes):
-- "hook_card": Scene 1 curiosity hook card contrasting the simple everyday action vs the tough distributed constraint.
-- "architecture_flow": 2-4 specific system nodes linked by animated packet arrows + short uppercase "connectorLabel".
-- "layer_stack": Stacked vertical tiers (L1, L2, L3...) sliding in sequentially.
-- "lookup_table": Monospace routing / ledger / state table with highlighted active match.
-- "comparison_split": Contrasts Failure/Trap vs Production Solution with STRICTLY NON-DUPLICATE arrays:
-  * "problemItems": 1-2 items ("accent": "red")
-  * "solutionItems": 1-2 DIFFERENT items ("accent": "emerald")
-- "recap_list": Use ONLY if the user's OWN final section is a recap or closing question CTA mapped directly from the script.
-
-AVAILABLE ICONS (ONLY values from this list): ${JSON.stringify(TECH_ICON_NAMES)}
-AVAILABLE ACCENTS (ONLY values from this list): ${JSON.stringify(VALID_ITEM_ACCENTS)}
+CHOOSE FROM 8 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
+1. "stat_counter": Rolling counter + dot-matrix scale grid + impact rows.
+   "visualizerData": { "matrixTitle": "FAILED CHECKOUTS", "startValue": 0, "endValue": 900000, "valuePrefix": "", "valueSuffix": "FAILED REQUESTS", "highlightDots": 50, "totalDots": 500, "gridLabel": "50 ORANGE = CAPACITY · 450 DIM = DROPPED", "impactRows": [{ "title": "user_42 · GET /api/pay", "subtitle": "Queue saturated at peak", "status": "danger", "badge": "503 FAIL" }] }
+2. "resource_gauge": Server/DB cylinder + load bar animating Green -> Red Spike -> Green Recovery.
+   "visualizerData": { "nodeTitle": "Auth Postgres DB", "nodeSubtitle": "Primary Write Node", "unit": "QPS", "baselinePct": 12, "spikePct": 100, "recoveredPct": 14, "baselineMetric": "450 QPS", "spikeMetric": "10,000 QPS", "recoveredMetric": "1,600 QPS", "fixLabel": "Token Bucket Shield Active", "recovers": true }
+3. "live_data_table": Monospace SQL / Spreadsheet table with cell highlights, strikethrough & size drop.
+   "visualizerData": { "tableTitle": "orders_raw.sql", "columns": ["id", "user_id", "city", "status"], "rows": [{ "cells": ["01", "u_42", "BLR", "OK"], "highlight": true }, { "cells": ["02", "u_42", "BLR", "DUP"], "strike": true, "refArrow": "↑ FOREIGN KEY" }], "metricBefore": "SIZE: 30 MB", "metricAfter": "SIZE: 16 MB" }
+4. "node_cluster": Fleet rollout topology ("rolling_rack" | "blue_green" | "canary_grid").
+   "visualizerData": { "variant": "blue_green", "clusterTitle": "Prod Gateway", "oldLabel": "BLUE v1", "newLabel": "GREEN v2", "nodeCount": 8 }
+5. "bar_comparison": Before-vs-After vertical bar chart with multiplier pill.
+   "visualizerData": { "chartTitle": "QUERY LATENCY", "beforeLabel": "Full Scan", "beforeValue": 1300, "beforeDisplay": "1,300 ms", "afterLabel": "B-Tree Index", "afterValue": 100, "afterDisplay": "100 ms", "multiplierBadge": "~13x FASTER" }
+6. "code_inspector": Dark terminal/JSON/Lua script with syntax-highlighted line execution.
+   "visualizerData": { "filename": "rate_limit.lua", "lines": ["GET /api/login -> user_42", "TOKENS = REDIS.DECR(key)", "IF TOKENS < 0 RETURN 429"], "highlightLine": 2, "statusBadge": "429 TOO MANY REQUESTS", "statusTone": "danger" }
+7. "interview_dialogue": Sequential Interviewer vs Candidate pushback chat bubbles.
+   "visualizerData": { "interviewerName": "INTERVIEWER", "interviewerText": "10,000 req/sec aayi toh server kaise bachaoge?", "candidateName": "NAIVE FIX", "candidateText": "Har request pe ek naya OS thread spin kar denge!", "verdictBadge": "TRAP! OOM CRASH AT 10K THREADS", "verdictTone": "danger" }
+8. "kinetic_recap": Numbered 3-step interview checklist + Save/Comment question CTA.
+   "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }], "ctaLabel": "SAVE FOR INTERVIEW", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
 
 STRICT JSON OUTPUT RULES:
-- "scenes" length should sit cleanly between 4 and 8, guided naturally by INPUT SCRIPT's paragraphs/sentences (~${targetScenes} scenes — NEVER pad extra scenes after the final sentence).
-- Every scene MUST include: "index", "narration", "ttsText", "targetSeconds" (5 to 12), and "motionPlan" with:
-  * "sceneType" from ${JSON.stringify(VALID_SCENE_TYPES)}
-  * "pillTag" (1-3 uppercase words)
-  * "headline" (3-7 punchy words)
-  * "takeaway" (4-10 intuitive words)
-  * "connectorLabel" (uppercase verb)
-  * Non-comparison scenes: 2-4 concrete analogy+tech "items" (title, subtitle, badge, accent, icon)
-  * Comparison scenes: distinct "problemItems" (red) + "solutionItems" (emerald)
+- Every scene MUST have: "index", "narration", "ttsText", "targetSeconds" (5..12), and "motionPlan":
+  * "sceneType" from ${JSON.stringify(VALID_SCENE_TYPES)} (closest semantic match)
+  * "visualizerType" from ${JSON.stringify(VALID_VISUALIZER_TYPES)} (NEVER repeat back-to-back!)
+  * "visualizerData": exact fields matching the chosen "visualizerType"
+  * "pillTag" (1-3 uppercase words; BAN "FINIS"/"CONCLUSION")
+  * "headline" (3-7 crisp words)
+  * "takeaway" (4-9 intuitive words)
+  * "items": compact 1-2 summary cards [{ "title", "subtitle", "badge", "accent", "icon" }] from icons ${JSON.stringify(TECH_ICON_NAMES)} & accents ${JSON.stringify(VALID_ITEM_ACCENTS)}
 - Output STRICTLY valid JSON ONLY (zero markdown code fences or prose):
 
 {
   "title": "Short intuitive project title",
-  "hookText": "Sharp curiosity hook headline",
+  "hookText": "Sharp concrete hook headline",
   "scenes": [
     {
       "index": 1,
-      "narration": "Chai tapri pe 20 rupaye scan karte hi 6 servers bina paisa khoye kaise agree karte hain?",
-      "ttsText": "चाय टपरी पे 20 रुपये scan करते ही 6 servers बिना पैसा खोये कैसे agree करते हैं?",
+      "narration": "Sample sentence verbatim from INPUT SCRIPT.",
+      "ttsText": "Sample sentence verbatim in mixed script.",
       "targetSeconds": ${avgSec},
       "motionPlan": {
         "sceneType": "hook_card",
-        "pillTag": "THE CHALLENGE",
-        "headline": "₹20 Scan, 6 Servers Zero Loss",
-        "takeaway": "One dropped packet cannot vanish stuck money",
-        "connectorLabel": "COORDINATES",
+        "visualizerType": "stat_counter",
+        "visualizerData": {
+          "matrixTitle": "PEAK TRAFFIC SURGE",
+          "startValue": 0,
+          "endValue": 10000,
+          "valueSuffix": "REQ / SEC",
+          "highlightDots": 45,
+          "totalDots": 500,
+          "gridLabel": "45 ORANGE = SAFE LIMIT · 455 OVERFLOW",
+          "impactRows": [
+            { "title": "user_42 -> GET /api/login", "subtitle": "Requests spiking on gateway", "status": "warn", "badge": "SURGE" }
+          ]
+        },
+        "pillTag": "THE SCALE TRAP",
+        "headline": "10,000 Requests Hit 1 Server",
+        "takeaway": "Unbounded bursts freeze every worker thread",
         "items": [
-          { "title": "ravi@okaxis -> ₹20 Scan", "subtitle": "Simple tap over flaky mobile 4G", "badge": "USER", "accent": "cyan", "icon": "mobile" },
-          { "title": "NPCI Air Traffic Control", "subtitle": "Syncs SBI & HDFC ledgers atomically", "badge": "SYNC", "accent": "amber", "icon": "globe" }
+          { "title": "10,000 req/sec", "subtitle": "Gateway saturation limit", "badge": "PEAK", "accent": "amber", "icon": "cpu" }
         ]
       }
     }

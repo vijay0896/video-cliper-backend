@@ -9,6 +9,7 @@ import {
   VALID_HUD_WIDGET_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
+  VALID_VISUALIZER_TYPES,
 } from './aiReels.constants.js';
 
 /**
@@ -158,15 +159,209 @@ const deriveContextualItems = ({ scene, headline, takeaway, sceneType, pillTag }
       ];
 };
 
+const VISUALIZER_BY_SCENE = {
+  hook_card: 'stat_counter',
+  architecture_flow: 'node_cluster',
+  layer_stack: 'code_inspector',
+  lookup_table: 'live_data_table',
+  comparison_split: 'bar_comparison',
+  recap_list: 'kinetic_recap',
+};
+
+const VALID_TONES = ['ok', 'danger', 'warn', 'info'];
+
+const normalizeTone = (tone, fallback = 'info') =>
+  VALID_TONES.includes(tone) ? tone : fallback;
+
 /**
- * Ensures every scene carries a complete, Remotion-ready `motionPlan` structure,
- * preventing filler tags ("FINIS") and unrelated networking fallback items.
+ * Normalizes simulator-specific props (`visualizerData`) cleanly with safe fallbacks.
+ */
+const normalizeVisualizerData = ({
+  visualizerType,
+  rawData = {},
+  headline,
+  takeaway,
+  pillTag,
+  connectorLabel,
+  items = [],
+  problemItems,
+  solutionItems,
+}) => {
+  const data = rawData && typeof rawData === 'object' ? { ...rawData } : {};
+
+  if (visualizerType === 'stat_counter') {
+    const startValue = Number.isFinite(Number(data.startValue)) ? Number(data.startValue) : 0;
+    const endValue = Number.isFinite(Number(data.endValue)) ? Number(data.endValue) : 10000;
+    const totalDots = Math.max(10, Math.min(1000, Math.round(Number(data.totalDots) || 500)));
+    const highlightDots = Math.max(1, Math.min(totalDots, Math.round(Number(data.highlightDots) || 50)));
+    const impactRows =
+      Array.isArray(data.impactRows) && data.impactRows.length > 0
+        ? data.impactRows.slice(0, 3).map((r) => ({
+            title: String(r?.title || headline).trim().slice(0, 64),
+            subtitle: String(r?.subtitle || '').trim().slice(0, 96),
+            status: normalizeTone(r?.status, 'danger'),
+            badge: String(r?.badge || pillTag).trim().slice(0, 32),
+          }))
+        : items.slice(0, 2).map((it) => ({
+            title: it.title,
+            subtitle: it.subtitle,
+            status: it.accent === 'red' ? 'danger' : it.accent === 'emerald' ? 'ok' : 'warn',
+            badge: it.badge || pillTag,
+          }));
+
+    return {
+      matrixTitle: String(data.matrixTitle || pillTag).trim().slice(0, 60),
+      startValue,
+      endValue,
+      valuePrefix: String(data.valuePrefix || '').slice(0, 12),
+      valueSuffix: String(data.valueSuffix || headline).trim().slice(0, 48),
+      highlightDots,
+      totalDots,
+      gridLabel: String(data.gridLabel || `${highlightDots} / ${totalDots} ACTIVE CAPACITY`).trim().slice(0, 80),
+      impactRows,
+    };
+  }
+
+  if (visualizerType === 'resource_gauge') {
+    return {
+      nodeTitle: String(data.nodeTitle || items[0]?.title || headline).trim().slice(0, 60),
+      nodeSubtitle: String(data.nodeSubtitle || items[0]?.subtitle || takeaway).trim().slice(0, 80),
+      unit: String(data.unit || 'QPS').trim().slice(0, 16),
+      baselinePct: Math.max(4, Math.min(40, Number(data.baselinePct ?? 12) || 12)),
+      spikePct: Math.max(65, Math.min(100, Number(data.spikePct ?? 100) || 100)),
+      recoveredPct: Math.max(5, Math.min(45, Number(data.recoveredPct ?? 14) || 14)),
+      baselineMetric: String(data.baselineMetric || '420 QPS').trim().slice(0, 32),
+      spikeMetric: String(data.spikeMetric || '10,000 QPS').trim().slice(0, 32),
+      recoveredMetric: String(data.recoveredMetric || '1,400 QPS').trim().slice(0, 32),
+      fixLabel: String(data.fixLabel || takeaway || 'Traffic Shield Active').trim().slice(0, 72),
+      recovers: data.recovers !== false,
+    };
+  }
+
+  if (visualizerType === 'live_data_table') {
+    const columns =
+      Array.isArray(data.columns) && data.columns.length > 0
+        ? data.columns.slice(0, 4).map((c) => String(c || '').trim().slice(0, 28)).filter(Boolean)
+        : ['key', 'record', 'state'];
+    const rows =
+      Array.isArray(data.rows) && data.rows.length > 0
+        ? data.rows.slice(0, 5).map((r) => ({
+            cells: (Array.isArray(r?.cells) ? r.cells : [])
+              .slice(0, columns.length)
+              .map((cell) => String(cell ?? '').trim().slice(0, 48)),
+            highlight: Boolean(r?.highlight),
+            strike: Boolean(r?.strike),
+            ...(r?.refArrow ? { refArrow: String(r.refArrow).trim().slice(0, 36) } : {}),
+          }))
+        : items.slice(0, 4).map((it, idx) => ({
+            cells: [it.title.slice(0, 24), (it.subtitle || '-').slice(0, 28), it.badge || 'ACTIVE'].slice(
+              0,
+              columns.length
+            ),
+            highlight: idx === 0,
+            strike: it.accent === 'red',
+          }));
+    return {
+      tableTitle: String(data.tableTitle || `${pillTag.toLowerCase()}.sql`).trim().slice(0, 60),
+      columns,
+      rows,
+      metricBefore: String(data.metricBefore || '').trim().slice(0, 40),
+      metricAfter: String(data.metricAfter || '').trim().slice(0, 40),
+    };
+  }
+
+  if (visualizerType === 'node_cluster') {
+    const variant = ['rolling_rack', 'blue_green', 'canary_grid'].includes(data.variant)
+      ? data.variant
+      : 'rolling_rack';
+    return {
+      variant,
+      clusterTitle: String(data.clusterTitle || headline).trim().slice(0, 60),
+      oldLabel: String(data.oldLabel || 'v1').trim().slice(0, 24),
+      newLabel: String(data.newLabel || 'v2').trim().slice(0, 24),
+      nodeCount: Math.max(6, Math.min(100, Math.round(Number(data.nodeCount) || 8))),
+    };
+  }
+
+  if (visualizerType === 'bar_comparison') {
+    const prob = problemItems?.[0] || items[0] || {};
+    const sol = solutionItems?.[0] || items[1] || {};
+    const beforeValue = Math.max(1, Number(data.beforeValue) || 1200);
+    const afterValue = Math.max(1, Number(data.afterValue) || 100);
+    return {
+      chartTitle: String(data.chartTitle || headline).trim().slice(0, 60),
+      beforeLabel: String(data.beforeLabel || prob.title || 'Unoptimized').trim().slice(0, 40),
+      beforeValue,
+      beforeDisplay: String(data.beforeDisplay || prob.badge || String(beforeValue)).trim().slice(0, 28),
+      afterLabel: String(data.afterLabel || sol.title || 'Optimized').trim().slice(0, 40),
+      afterValue,
+      afterDisplay: String(data.afterDisplay || sol.badge || String(afterValue)).trim().slice(0, 28),
+      multiplierBadge: String(data.multiplierBadge || connectorLabel || '~10x BETTER').trim().slice(0, 32),
+    };
+  }
+
+  if (visualizerType === 'interview_dialogue') {
+    return {
+      interviewerName: String(data.interviewerName || 'INTERVIEWER').trim().slice(0, 32),
+      interviewerText: String(data.interviewerText || headline).trim().slice(0, 160),
+      candidateName: String(data.candidateName || 'CANDIDATE').trim().slice(0, 32),
+      candidateText: String(data.candidateText || items[0]?.subtitle || takeaway).trim().slice(0, 160),
+      verdictBadge: String(data.verdictBadge || items[0]?.badge || pillTag).trim().slice(0, 60),
+      verdictTone: normalizeTone(data.verdictTone, 'danger'),
+    };
+  }
+
+  if (visualizerType === 'kinetic_recap') {
+    const steps =
+      Array.isArray(data.steps) && data.steps.length > 0
+        ? data.steps.slice(0, 4).map((s, idx) => ({
+            number: String(s?.number || idx + 1).padStart(2, '0').slice(0, 8),
+            title: String(s?.title || '').trim().replace(/^\d+[\.)]\s*/, '').slice(0, 72),
+            subtitle: String(s?.subtitle || '').trim().slice(0, 100),
+            badge: String(s?.badge || 'KEY').trim().slice(0, 32),
+          }))
+        : items.slice(0, 4).map((it, idx) => ({
+            number: String(idx + 1).padStart(2, '0'),
+            title: it.title.replace(/^\d+[\.)]\s*/, ''),
+            subtitle: it.subtitle,
+            badge: it.badge || 'KEY',
+          }));
+    return {
+      steps,
+      ctaLabel: String(data.ctaLabel || 'SAVE FOR INTERVIEW').trim().slice(0, 40),
+      questionText: String(data.questionText || takeaway || '').trim().slice(0, 140),
+    };
+  }
+
+  // Default: code_inspector
+  const lines =
+    Array.isArray(data.lines) && data.lines.length > 0
+      ? data.lines.slice(0, 7).map((l) => String(l || '').trim().slice(0, 120)).filter(Boolean)
+      : items.slice(0, 4).map((it) => `${it.title}: ${it.subtitle || it.badge || 'OK'}`);
+  return {
+    filename: String(data.filename || `${pillTag.toLowerCase().replace(/\s+/g, '_')}.ts`).trim().slice(0, 48),
+    lines: lines.length > 0 ? lines : [headline, takeaway || 'STATUS: ACTIVE'],
+    highlightLine: Math.max(0, Math.min(Math.max(0, lines.length - 1), Number(data.highlightLine ?? 0))),
+    statusBadge: String(data.statusBadge || connectorLabel || 'EXECUTED').trim().slice(0, 40),
+    statusTone: normalizeTone(data.statusTone, 'info'),
+  };
+};
+
+/**
+ * Ensures every scene carries a complete, Remotion-ready `motionPlan` structure
+ * including normalized 3-beat `visualizerType` + `visualizerData`, preventing filler tags.
  * @param {object} scene
  * @param {number} sceneIndex
  * @param {number} totalScenes
+ * @param {string|null} [prevVisualizerType=null]
  * @returns {object} Normalized motionPlan
  */
-export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1) => {
+export const normalizeMotionPlan = (
+  scene = {},
+  sceneIndex = 0,
+  totalScenes = 1,
+  prevVisualizerType = null
+) => {
   const rawPlan = scene.motionPlan || {};
   const fallbackSceneType =
     sceneIndex === 0
@@ -178,6 +373,15 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
   const sceneType = VALID_SCENE_TYPES.includes(rawPlan.sceneType)
     ? rawPlan.sceneType
     : fallbackSceneType;
+
+  let visualizerType = VALID_VISUALIZER_TYPES.includes(rawPlan.visualizerType)
+    ? rawPlan.visualizerType
+    : VISUALIZER_BY_SCENE[sceneType] || VALID_VISUALIZER_TYPES[sceneIndex % VALID_VISUALIZER_TYPES.length];
+
+  if (!rawPlan.visualizerData && visualizerType === prevVisualizerType) {
+    const nextDistinct = VALID_VISUALIZER_TYPES.find((v) => v !== prevVisualizerType);
+    if (nextDistinct) visualizerType = nextDistinct;
+  }
 
   const defaultPill =
     sceneType === 'hook_card'
@@ -211,7 +415,7 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
   let items = deduplicateItemsByTitle(
     rawItems.slice(0, 5).map((item, idx) => {
       const normalized = normalizeMotionItem(item, idx);
-      if (sceneType === 'recap_list') {
+      if (sceneType === 'recap_list' || visualizerType === 'kinetic_recap') {
         normalized.title = normalized.title.replace(/^\d+[\.)]\s*/, '');
       }
       return normalized;
@@ -273,8 +477,22 @@ export const normalizeMotionPlan = (scene = {}, sceneIndex = 0, totalScenes = 1)
     items = deriveContextualItems({ scene, headline, takeaway, sceneType, pillTag });
   }
 
+  const visualizerData = normalizeVisualizerData({
+    visualizerType,
+    rawData: rawPlan.visualizerData,
+    headline,
+    takeaway,
+    pillTag,
+    connectorLabel,
+    items,
+    problemItems,
+    solutionItems,
+  });
+
   return {
     sceneType,
+    visualizerType,
+    visualizerData,
     pillTag,
     headline,
     takeaway,
@@ -320,9 +538,13 @@ export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) 
   const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
   const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
   const count = Math.max(1, capped.length);
+  let prevVisualizerType = null;
+
   return capped.map((scene, idx) => {
     const narration = String(scene.narration || '').trim();
     const ttsText = String(scene.ttsText || narration).trim();
+    const motionPlan = normalizeMotionPlan(scene, idx, count, prevVisualizerType);
+    prevVisualizerType = motionPlan.visualizerType;
     return {
       index: idx + 1,
       narration,
@@ -331,7 +553,7 @@ export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) 
         20,
         Math.max(4, Math.round(Number(scene.targetSeconds) || durationSeconds / count))
       ),
-      motionPlan: normalizeMotionPlan(scene, idx, count),
+      motionPlan,
     };
   });
 };

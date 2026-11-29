@@ -11,6 +11,7 @@ import { AppError } from '../../core/utils/appError.js';
 import {
   AI_REELS_MODES,
   AI_REELS_PROGRESS,
+  DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
   VISUAL_STYLES,
 } from './aiReels.constants.js';
@@ -238,7 +239,7 @@ export const renderExplainerReel = async ({
   title,
   mode = AI_REELS_MODES.TECH_EXPLAINER,
   scenes,
-  visualStyle = 'dark_tech',
+  visualStyle = DEFAULT_VISUAL_STYLE,
   dioramaEnvironment = 'midnight_city',
   worldMap = null,
   captions = true,
@@ -252,7 +253,7 @@ export const renderExplainerReel = async ({
   try {
     const serveUrl = await getOrCreateRemotionBundle(mode, onLog);
     const compositionId = is3D ? 'IsometricExplainer' : 'TechExplainer';
-    const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.dark_tech;
+    const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES[DEFAULT_VISUAL_STYLE];
     const environment =
       DIORAMA_ENVIRONMENTS[dioramaEnvironment] || DIORAMA_ENVIRONMENTS.midnight_city;
 

@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import {
   AI_REELS_MODES,
+  DEFAULT_VISUAL_STYLE,
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
   VALID_ENTITY_TYPES,
   VALID_HUD_WIDGET_TYPES,
   VALID_ITEM_ACCENTS,
   VALID_SCENE_TYPES,
+  VALID_VISUALIZER_TYPES,
   VISUAL_STYLES,
 } from './aiReels.constants.js';
 
@@ -45,8 +47,103 @@ export const motionItemSchema = z.object({
   ),
 });
 
+const impactRowSchema = z.object({
+  title: z.string().trim().max(64),
+  subtitle: z.string().trim().max(96).optional().default(''),
+  status: z.enum(['ok', 'danger', 'warn', 'info']).optional().default('danger'),
+  badge: z.string().trim().max(32).optional().default(''),
+});
+
+const tableRowSchema = z.object({
+  cells: z.array(z.string().trim().max(48)).min(1).max(4),
+  highlight: z.boolean().optional().default(false),
+  strike: z.boolean().optional().default(false),
+  refArrow: z.string().trim().max(36).optional(),
+});
+
+const recapStepSchema = z.object({
+  number: z.string().trim().max(8).optional(),
+  title: z.string().trim().max(72),
+  subtitle: z.string().trim().max(100).optional().default(''),
+  badge: z.string().trim().max(32).optional().default(''),
+});
+
+const visualizerDataSchema = z
+  .object({
+    // stat_counter
+    matrixTitle: optionalString,
+    startValue: z.coerce.number().optional(),
+    endValue: z.coerce.number().optional(),
+    valuePrefix: z.string().max(12).optional(),
+    valueSuffix: z.string().max(48).optional(),
+    highlightDots: z.coerce.number().int().min(1).max(500).optional(),
+    totalDots: z.coerce.number().int().min(10).max(1000).optional(),
+    gridLabel: z.string().max(80).optional(),
+    impactRows: z.array(impactRowSchema).max(4).optional(),
+
+    // resource_gauge
+    nodeTitle: z.string().max(60).optional(),
+    nodeSubtitle: z.string().max(80).optional(),
+    unit: z.string().max(16).optional(),
+    baselinePct: z.coerce.number().min(0).max(100).optional(),
+    spikePct: z.coerce.number().min(0).max(100).optional(),
+    recoveredPct: z.coerce.number().min(0).max(100).optional(),
+    baselineMetric: z.string().max(32).optional(),
+    spikeMetric: z.string().max(32).optional(),
+    recoveredMetric: z.string().max(32).optional(),
+    fixLabel: z.string().max(72).optional(),
+    recovers: z.boolean().optional(),
+
+    // live_data_table
+    tableTitle: z.string().max(60).optional(),
+    columns: z.array(z.string().max(32)).max(4).optional(),
+    rows: z.array(tableRowSchema).max(6).optional(),
+    metricBefore: z.string().max(40).optional(),
+    metricAfter: z.string().max(40).optional(),
+
+    // node_cluster
+    variant: z.enum(['rolling_rack', 'blue_green', 'canary_grid']).optional(),
+    clusterTitle: z.string().max(60).optional(),
+    oldLabel: z.string().max(24).optional(),
+    newLabel: z.string().max(24).optional(),
+    nodeCount: z.coerce.number().int().min(4).max(100).optional(),
+
+    // bar_comparison
+    chartTitle: z.string().max(60).optional(),
+    beforeLabel: z.string().max(40).optional(),
+    beforeValue: z.coerce.number().min(0).optional(),
+    beforeDisplay: z.string().max(28).optional(),
+    afterLabel: z.string().max(40).optional(),
+    afterValue: z.coerce.number().min(0).optional(),
+    afterDisplay: z.string().max(28).optional(),
+    multiplierBadge: z.string().max(32).optional(),
+
+    // code_inspector
+    filename: z.string().max(48).optional(),
+    lines: z.array(z.string().max(120)).max(8).optional(),
+    highlightLine: z.coerce.number().int().min(0).max(7).optional(),
+    statusBadge: z.string().max(40).optional(),
+    statusTone: z.enum(['ok', 'danger', 'warn', 'info']).optional(),
+
+    // interview_dialogue
+    interviewerName: z.string().max(32).optional(),
+    interviewerText: z.string().max(160).optional(),
+    candidateName: z.string().max(32).optional(),
+    candidateText: z.string().max(160).optional(),
+    verdictBadge: z.string().max(60).optional(),
+    verdictTone: z.enum(['ok', 'danger', 'warn', 'info']).optional(),
+
+    // kinetic_recap
+    steps: z.array(recapStepSchema).max(5).optional(),
+    ctaLabel: z.string().max(40).optional(),
+    questionText: z.string().max(140).optional(),
+  })
+  .passthrough();
+
 export const motionPlanSchema = z.object({
   sceneType: z.enum(VALID_SCENE_TYPES).default('architecture_flow'),
+  visualizerType: z.enum(VALID_VISUALIZER_TYPES).optional(),
+  visualizerData: visualizerDataSchema.optional(),
   pillTag: z.string().trim().min(1).max(40).default('STEP'),
   headline: z.string().trim().min(1).max(120),
   takeaway: z.string().trim().max(140).optional().default(''),
@@ -56,14 +153,15 @@ export const motionPlanSchema = z.object({
   solutionItems: z.array(motionItemSchema).min(1).max(4).optional(),
 }).refine(
   (plan) =>
+    Boolean(plan.visualizerType && plan.visualizerData) ||
     (Array.isArray(plan.items) && plan.items.length >= 1) ||
     (Array.isArray(plan.problemItems) &&
       plan.problemItems.length >= 1 &&
       Array.isArray(plan.solutionItems) &&
       plan.solutionItems.length >= 1),
   {
-    message: 'Motion plan requires at least 1 item or problemItems + solutionItems',
-    path: ['items'],
+    message: 'Motion plan requires visualizerType + visualizerData, items, or problemItems + solutionItems',
+    path: ['visualizerType'],
   }
 );
 
@@ -174,7 +272,7 @@ export const generateStoryboardSchema = z.object({
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   mode: MODE_ENUM.default(AI_REELS_MODES.TECH_EXPLAINER),
-  visualStyle: z.enum(visualStyleKeys).default('dark_tech'),
+  visualStyle: z.enum(visualStyleKeys).default(DEFAULT_VISUAL_STYLE),
   dioramaEnvironment: z.preprocess(emptyToUndefined, z.string().trim().default('midnight_city')),
   geminiApiKey: optionalString,
 });
@@ -188,7 +286,7 @@ export const generateReelSchema = z.object({
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   mode: MODE_ENUM.default(AI_REELS_MODES.TECH_EXPLAINER),
-  visualStyle: z.enum(visualStyleKeys).default('dark_tech'),
+  visualStyle: z.enum(visualStyleKeys).default(DEFAULT_VISUAL_STYLE),
   dioramaEnvironment: z.preprocess(emptyToUndefined, z.string().trim().default('midnight_city')),
   voiceName: z.string().trim().default('Charon'),
   voiceStyle: VOICE_STYLE_ENUM.default('founder_explainer'),

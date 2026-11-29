@@ -2,15 +2,29 @@ import React, { useMemo } from 'react';
 import { spring, useVideoConfig } from 'remotion';
 
 /**
- * Groups word timings into balanced 3-4 word display chunks without 1-word orphans.
+ * Groups word timings into balanced 3-4 word / <=34 char chunks so subtitles render cleanly
+ * across at most 2 tight centered lines without 1-word orphans.
  */
 const groupWordPhrases = (wordTimings = []) => {
   if (!Array.isArray(wordTimings) || wordTimings.length === 0) return [];
   const phrases = [];
-  const maxPerPhrase = 4;
+  let bucket = [];
+  let charCount = 0;
 
-  for (let i = 0; i < wordTimings.length; i += maxPerPhrase) {
-    phrases.push(wordTimings.slice(i, i + maxPerPhrase));
+  for (const item of wordTimings) {
+    const wordLen = String(item?.word || '').length;
+    const wouldOverflow = bucket.length >= 4 || (bucket.length >= 2 && charCount + wordLen + 1 > 34);
+    if (wouldOverflow) {
+      phrases.push(bucket);
+      bucket = [];
+      charCount = 0;
+    }
+    bucket.push(item);
+    charCount += wordLen + 1;
+  }
+
+  if (bucket.length > 0) {
+    phrases.push(bucket);
   }
 
   if (phrases.length >= 2 && phrases[phrases.length - 1].length === 1) {
@@ -47,24 +61,20 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
   const pop = spring({
     frame: Math.max(0, localFrame - phraseStartFrame),
     fps,
-    config: { damping: 14, stiffness: 180 },
+    config: { damping: 16, stiffness: 200 },
   });
 
-  const pillBg = theme.captionPillBg || 'rgba(8, 12, 22, 0.90)';
-  const baseText = theme.captionText || theme.textPrimary || '#F8FAFC';
-  const activeColor = theme.captionHighlight || theme.accentSecondary || '#FACC15';
-  const pillBorder = isLight ? 'rgba(15, 23, 42, 0.25)' : (theme.cardBorder || theme.border);
-  const pillShadow = isLight
-    ? '0 16px 36px rgba(15, 23, 42, 0.22)'
-    : `0 18px 42px rgba(0, 0, 0, 0.6), 0 0 24px ${theme.accentPrimary}22`;
+  const baseText = isLight ? '#0F172A' : (theme.captionText || theme.textPrimary || '#F8FAFC');
+  const activeColor = isLight ? '#EA580C' : (theme.captionHighlight || '#F97316');
+  const glowColor = activeColor === '#F97316' ? '#FBBF24' : activeColor;
 
   return (
     <div
       style={{
         position: 'absolute',
-        bottom: 185,
-        left: 52,
-        right: 52,
+        bottom: 165,
+        left: 60,
+        right: 60,
         display: 'flex',
         justifyContent: 'center',
         pointerEvents: 'none',
@@ -73,18 +83,16 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
     >
       <div
         style={{
-          display: 'inline-flex',
+          display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '12px 22px',
-          padding: '18px 30px',
-          borderRadius: 22,
-          backgroundColor: pillBg,
-          border: `1.5px solid ${pillBorder}`,
-          boxShadow: pillShadow,
-          transform: `scale(${0.95 + pop * 0.05})`,
-          maxWidth: 960,
+          columnGap: 18,
+          rowGap: 6,
+          maxWidth: 940,
+          textAlign: 'center',
+          opacity: 0.9 + pop * 0.1,
+          transform: `translateY(${(1 - pop) * 6}px)`,
         }}
       >
         {activePhrase.words.map((w, idx) => {
@@ -95,7 +103,7 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
             ? spring({
                 frame: wordAgeFrames,
                 fps,
-                config: { damping: 12, stiffness: 220 },
+                config: { damping: 12, stiffness: 230 },
               })
             : 0;
 
@@ -103,17 +111,19 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
             <span
               key={`${w.word}-${idx}`}
               style={{
-                fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                fontFamily:
+                  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontWeight: 900,
-                fontSize: 44,
-                lineHeight: 1.15,
-                textTransform: 'uppercase',
-                letterSpacing: '0.02em',
+                fontSize: 46,
+                lineHeight: 1.16,
+                letterSpacing: '-0.01em',
                 color: isSpoken ? activeColor : baseText,
-                textShadow: isSpoken
-                  ? `0 0 20px ${activeColor}66, 0 4px 12px rgba(0,0,0,0.7)`
-                  : '0 2px 8px rgba(0,0,0,0.65)',
-                transform: isSpoken ? `scale(${1 + wordSpring * 0.06})` : 'scale(1)',
+                textShadow: isLight
+                  ? '0 2px 10px rgba(255, 255, 255, 0.92)'
+                  : isSpoken
+                    ? `0 0 22px ${glowColor}55, 0 4px 14px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.98)`
+                    : '0 4px 16px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.98)',
+                transform: isSpoken ? `scale(${1 + wordSpring * 0.08})` : 'scale(1)',
                 transformOrigin: 'center center',
                 display: 'inline-block',
               }}
