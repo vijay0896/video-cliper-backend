@@ -11,16 +11,25 @@ import {
  */
 
 /**
- * Computes balanced target scene count (5 to 8 meaty scenes) calibrated to target reel duration.
+ * Computes balanced target scene count (4 to 8 meaty scenes) adapted naturally to the script's
+ * paragraph/sentence structure and target duration without forcing extra padding scenes.
  * @param {number} [durationSeconds=45]
  * @param {number} [explicitCount]
+ * @param {string} [script='']
  * @returns {number}
  */
-export const resolveTargetSceneCount = (durationSeconds = 45, explicitCount) => {
+export const resolveTargetSceneCount = (durationSeconds = 45, explicitCount, script = '') => {
   if (explicitCount && Number.isFinite(Number(explicitCount))) {
-    return Math.max(5, Math.min(8, Math.round(Number(explicitCount))));
+    return Math.max(4, Math.min(8, Math.round(Number(explicitCount))));
   }
-  return Math.max(5, Math.min(8, Math.round(durationSeconds / 8)));
+  const paragraphCount = String(script || '')
+    .split(/\n{2,}|\n/)
+    .map((p) => p.trim())
+    .filter(Boolean).length;
+  const durationEstimate = Math.round(durationSeconds / 8);
+  const naturalCount =
+    paragraphCount >= 4 && paragraphCount <= 8 ? paragraphCount : durationEstimate;
+  return Math.max(4, Math.min(8, naturalCount));
 };
 
 /**
@@ -85,10 +94,10 @@ Write a ${durationSeconds}-second vertical Reel script explaining: "${topic}".
 
 /**
  * Builds a strict JSON storyboard planner prompt enforcing:
- * - 5-8 engaging scenes following Hook -> Analogy -> Conflict/Solution -> Recovery Outro
- * - Mixed-Script `ttsText` (Devanagari Hindi grammar + English tech words/acronyms in English script)
- * - 1:1 word-for-word parity between `narration` (Roman Hinglish for WordCaptions) and `ttsText`
- * - Zero dummy items or filler tags
+ * - 4-8 scenes adapting naturally to the user's script without invented ending scenes
+ * - Strict script-boundary stop rule (never pad extra recap/CTA scenes past the last sentence)
+ * - Mixed-Script `ttsText` preserving intact English tech nouns (e.g., timer, Switch, Pending, Handshake)
+ * - 1:1 word-for-word parity between `narration` (Roman Hinglish) and `ttsText`
  *
  * @param {object} params
  * @param {string} params.script
@@ -106,8 +115,8 @@ export const buildStoryboardPrompt = ({
   sceneCount,
 }) => {
   const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES.dark_tech;
-  const targetScenes = resolveTargetSceneCount(durationSeconds, sceneCount);
-  const avgSec = Math.max(5, Math.min(11, Math.round(durationSeconds / targetScenes)));
+  const targetScenes = resolveTargetSceneCount(durationSeconds, sceneCount, script);
+  const avgSec = Math.max(5, Math.min(12, Math.round(durationSeconds / targetScenes)));
 
   const parityRule =
     language === 'english'
@@ -117,29 +126,35 @@ Every scene MUST output BOTH "narration" and "ttsText" with the EXACT SAME spoke
 Every scene object MUST contain BOTH:
 1. "narration": 100% matching Roman ${language === 'hindi' ? 'Hinglish/Hindi' : 'Hinglish'} shown word-for-word in on-screen WordCaptions.
 2. "ttsText": Exact SAME sentence word-for-word in the exact same order, formatted in MIXED SCRIPT for natural Indian TTS delivery:
-   - Write Hindi grammar/connector words in Devanagari ("का", "एक", "की तरह", "पैसे", "कैसे", "अगर", "तो", "लेकिन").
-   - KEEP English technical words, product names, and acronyms in ENGLISH LETTERS ("NPCI", "Switch", "Air Traffic Controller", "HSM", "vault", "Server", "Ledger", "GPay", "Reconciliation", "Lock", "Token", "PIN") so TTS pronounces them cleanly in natural Indian-English rather than stiff Devanagari transliteration!
+   - Write Hindi grammar/connector words in Devanagari ("का", "एक", "की तरह", "पैसे", "कैसे", "अगर", "तो", "लेकिन", "है", "हैं", "होता").
+   - PRESERVE ENGLISH TECH NOUNS CLEANLY (NO BROKEN TRANSLITERATION): Keep common English tech words, states, and acronyms intact in clean English letters OR crisp unified phonetic Devanagari — for example: "timer", "system", "Switch", "Hold", "Pending", "Failed", "Handshake", "NPCI", "HSM", "Server", "Ledger", "GPay", "Reconciliation".
+     * Good: "Auto-refund timer" (or "ऑटो-रिफंड टाइमर"), "Handshake", "Pending state", "Failed transaction".
+     * NEVER split an English word into wrong Hindi pieces (e.g., NEVER split "timer" into "time aur" / "टाइम और")!
    - Example 1:
      "narration": "NPCI ka Switch ek Air Traffic Controller ki tarah kaam karta hai."
      "ttsText": "NPCI का Switch एक Air Traffic Controller की तरह काम करता है."
    - Example 2:
      "narration": "Tumhara PIN seedha SBI ke digital vault, yani HSM mein verify hota hai."
      "ttsText": "तुम्हारा PIN सीधा SBI के digital vault, यानी HSM में verify होता है."
-   - Note: Keep "है", "हैं", "होता" in Devanagari! (Like "verify होता है.")
+   - Example 3:
+     "narration": "24 ghante baad auto-refund timer trigger hote hi Pending paisa wapas aata hai."
+     "ttsText": "24 घंटे बाद auto-refund timer trigger होते ही Pending पैसा वापस आता है."
    - NEVER translate "narration" into pure English when the audio is Hinglish/Hindi, and NEVER omit words between "narration" and "ttsText"!`;
 
   return `You are a creative technical director & systems educator designing a 9:16 animated explainer reel in Remotion (${theme.label} theme).
-Structure the input script into EXACTLY ${targetScenes} engaging scenes (~${avgSec}s each, total ~${durationSeconds}s). Never output 10-16 tiny slides!
+Map the input script naturally into ~${targetScenes} clean scenes (typically 4 to 8 scenes matching paragraph/sentence flow, ~${avgSec}s each, without inventing padding slides).
 
 INPUT SCRIPT:
 """
 ${script}
 """
 
-VERBATIM SCRIPT PRESERVATION & CLEAN SENTENCE BOUNDARIES (CRITICAL):
-- NEVER drop, omit, paraphrase, summarize, or rewrite ANY words from the INPUT SCRIPT when distributing it across scenes!
-- Concatenating all scenes' "narration" fields in order MUST reproduce EVERY SINGLE WORD of the INPUT SCRIPT intact (and every scene's "ttsText" must match its "narration" 1:1 word-for-word).
-- EVERY scene split/boundary MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER slice mid-sentence across two scenes!
+STRICT SCRIPT-BOUNDARY & VERBATIM PRESERVATION RULE (CRITICAL):
+- Map ONLY the sentences actually present in INPUT SCRIPT across your scenes in exact chronological order.
+- NEVER drop, omit, paraphrase, summarize, or rewrite ANY words from INPUT SCRIPT — concatenating all scenes' "narration" fields must reproduce EVERY SINGLE WORD of INPUT SCRIPT verbatim.
+- EVERY scene split/boundary MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER cut mid-sentence across two scenes.
+- STOP IMMEDIATELY ONCE THE FINAL SENTENCE OF INPUT SCRIPT IS ASSIGNED: NEVER invent or append an extra closing scene, unscripted "Architecture Takeaways" summary, or duplicate comment-CTA slide after the user's script ends!
+- Only use "recap_list" layout on the final scene if the user's OWN final paragraph/sentence IS already a recap or closing CTA (map the user's own final CTA/question paragraph directly onto that last scene rather than adding another scene after it). If the script ends directly on a technical explanation or failure trace without a recap paragraph, end directly on the fitting sceneType ("architecture_flow", "layer_stack", "lookup_table", or "comparison_split").
 
 ${parityRule}
 
@@ -148,10 +163,10 @@ VISUAL STORYTELLING & ANALOGY RULES:
    - Keep the SAME real-world entity/scenario running across scenes (e.g., ravi@okaxis -> ₹20 -> Air Traffic Controller / NPCI Switch -> Digital Vault / SBI HSM -> Two-Phase Ledger Commit).
    - Card titles & subtitles MUST highlight BOTH the intuitive analogy AND the concrete technical mechanism (e.g., title: "NPCI Switch", subtitle: "Air Traffic Controller for banks" — NEVER vague labels like "Client Request", "Account ID", "Bank Core").
 2. CONFLICT -> SOLUTION PROGRESSION:
-   - Showcase real failure edge cases ("What if network drops mid-transfer?") in "comparison_split" or "architecture_flow" scenes rather than plain millisecond logs.
+   - Showcase failure edge cases ("What if network drops mid-transfer?") in "comparison_split" or "architecture_flow" scenes rather than plain millisecond logs.
    - Maintain strict factual accuracy (e.g., encrypted PIN verified by issuing bank's HSM; never fake "Zero-Knowledge" claims).
-3. VALUE-FIRST RECOVERY OUTRO:
-   - Final scene (${targetScenes}) MUST be "recap_list" showing 3-4 concrete takeaway cards (how the architecture works + failure recovery mechanism — do NOT prefix item titles with "1." / "2." because numbered badges render automatically), followed in narration/ttsText by ONE sharp comment-driving question.
+3. SHARP ENGINEERING TAGS (NO FILLER):
+   - If the final scene IS a user-scripted recap/CTA mapped to "recap_list", show 3-4 concrete takeaway cards reflecting the user's script (never prefix item titles with "1." / "2." because numbered badges render automatically).
    - Restrict "pillTag" to sharp intuitive/engineering tags such as: "THE CHALLENGE", "ANALOGY", "SECURITY VAULT", "FAILURE TRAP", "HOW IT RECOVERS", "INTERVIEW RECAP" (STRICTLY BAN "FINIS", "CONCLUSION", or motivational fluff).
 
 AVAILABLE SCENE TYPES (never repeat the same sceneType on two consecutive scenes):
@@ -162,13 +177,13 @@ AVAILABLE SCENE TYPES (never repeat the same sceneType on two consecutive scenes
 - "comparison_split": Contrasts Failure/Trap vs Production Solution with STRICTLY NON-DUPLICATE arrays:
   * "problemItems": 1-2 items ("accent": "red")
   * "solutionItems": 1-2 DIFFERENT items ("accent": "emerald")
-- "recap_list": Final scene 3-4 step architectural summary + edge-case recovery + discussion prompt.
+- "recap_list": Use ONLY if the user's OWN final section is a recap or closing question CTA mapped directly from the script.
 
 AVAILABLE ICONS (ONLY values from this list): ${JSON.stringify(TECH_ICON_NAMES)}
 AVAILABLE ACCENTS (ONLY values from this list): ${JSON.stringify(VALID_ITEM_ACCENTS)}
 
 STRICT JSON OUTPUT RULES:
-- "scenes" length MUST be strictly between 5 and 8 (aim for ${targetScenes}).
+- "scenes" length should sit cleanly between 4 and 8, guided naturally by INPUT SCRIPT's paragraphs/sentences (~${targetScenes} scenes — NEVER pad extra scenes after the final sentence).
 - Every scene MUST include: "index", "narration", "ttsText", "targetSeconds" (5 to 12), and "motionPlan" with:
   * "sceneType" from ${JSON.stringify(VALID_SCENE_TYPES)}
   * "pillTag" (1-3 uppercase words)
