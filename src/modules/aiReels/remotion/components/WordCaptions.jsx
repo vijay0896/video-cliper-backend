@@ -15,17 +15,47 @@ const sanitizeCaptionWord = (raw) =>
     .trim();
 
 /**
- * Groups word timings into balanced 3-4 word / <=34 char chunks so subtitles render cleanly
+ * Splits accidentally joined punctuation tokens (e.g. `traced.systemko` -> `traced.system`, `ko`)
+ * into cleanly spaced tokens while distributing start/end seconds proportionally.
+ */
+const expandPunctuationJoinedTokens = (wordTimings = []) => {
+  if (!Array.isArray(wordTimings) || wordTimings.length === 0) return [];
+  const expanded = [];
+
+  for (const item of wordTimings) {
+    const cleaned = sanitizeCaptionWord(item?.word)
+      .replace(/(@?traced\.system)([A-Za-z0-9]+)/gi, '$1 $2')
+      .replace(/([!?])([A-Za-z0-9\u0900-\u097F]+)/g, '$1 $2')
+      .replace(/(,(?=\D))([A-Za-z0-9\u0900-\u097F]+)/g, '$1 $2');
+    const subWords = cleaned.split(/\s+/).filter(Boolean);
+    if (subWords.length === 0) continue;
+
+    if (subWords.length === 1) {
+      expanded.push({ ...item, word: subWords[0] });
+      continue;
+    }
+
+    const startSec = Number(item?.startSec) || 0;
+    const endSec = Math.max(startSec + 0.12, Number(item?.endSec) || startSec + 0.3);
+    const span = (endSec - startSec) / subWords.length;
+    subWords.forEach((sub, idx) => {
+      expanded.push({
+        word: sub,
+        startSec: Number((startSec + idx * span).toFixed(3)),
+        endSec: Number((startSec + (idx + 1) * span).toFixed(3)),
+      });
+    });
+  }
+
+  return expanded;
+};
+
+/**
+ * Groups word timings into balanced 3-4 word / <=32 char chunks so subtitles render cleanly
  * across at most 2 tight centered lines without 1-word orphans.
  */
 const groupWordPhrases = (wordTimings = []) => {
-  if (!Array.isArray(wordTimings) || wordTimings.length === 0) return [];
-  const cleaned = wordTimings
-    .map((item) => ({
-      ...item,
-      word: sanitizeCaptionWord(item?.word),
-    }))
-    .filter((item) => item.word.length > 0);
+  const cleaned = expandPunctuationJoinedTokens(wordTimings);
   if (cleaned.length === 0) return [];
 
   const phrases = [];
@@ -34,7 +64,7 @@ const groupWordPhrases = (wordTimings = []) => {
 
   for (const item of cleaned) {
     const wordLen = item.word.length;
-    const wouldOverflow = bucket.length >= 4 || (bucket.length >= 2 && charCount + wordLen + 1 > 34);
+    const wouldOverflow = bucket.length >= 4 || (bucket.length >= 2 && charCount + wordLen + 1 > 32);
     if (wouldOverflow) {
       phrases.push(bucket);
       bucket = [];
@@ -108,7 +138,7 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          columnGap: 18,
+          columnGap: 22,
           rowGap: 6,
           maxWidth: 940,
           textAlign: 'center',
@@ -127,6 +157,8 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
                 config: { damping: 12, stiffness: 230 },
               })
             : 0;
+          const hasPunct = /[.,!?;:/@_-]/.test(w.word);
+          const isLastWord = idx === activePhrase.words.length - 1;
 
           return (
             <span
@@ -137,14 +169,16 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
                 fontWeight: 900,
                 fontSize: 46,
                 lineHeight: 1.16,
-                letterSpacing: '-0.01em',
+                letterSpacing: hasPunct ? '0.015em' : '-0.01em',
                 color: isSpoken ? activeColor : baseText,
                 textShadow: isLight
                   ? '0 2px 10px rgba(255, 255, 255, 0.92)'
                   : isSpoken
                     ? `0 0 22px ${glowColor}55, 0 4px 14px rgba(0, 0, 0, 0.95), 0 1px 3px rgba(0, 0, 0, 0.98)`
                     : '0 4px 16px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.98)',
-                transform: isSpoken ? `scale(${1 + wordSpring * 0.08})` : 'scale(1)',
+                marginRight: hasPunct && !isLastWord ? 14 : 0,
+                paddingInline: isSpoken ? 4 : 0,
+                transform: isSpoken ? `scale(${1 + wordSpring * 0.04})` : 'scale(1)',
                 transformOrigin: 'center center',
                 display: 'inline-block',
               }}

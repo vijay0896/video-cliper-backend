@@ -319,23 +319,60 @@ const normalizeVisualizerData = ({
   }
 
   if (visualizerType === 'kinetic_recap') {
-    const steps =
+    const baseSteps =
       Array.isArray(data.steps) && data.steps.length > 0
-        ? data.steps.slice(0, 4).map((s, idx) => ({
+        ? data.steps.slice(0, 3).map((s, idx) => ({
             number: String(s?.number || idx + 1).padStart(2, '0').slice(0, 8),
             title: String(s?.title || '').trim().replace(/^\d+[\.)]\s*/, '').slice(0, 72),
             subtitle: String(s?.subtitle || '').trim().slice(0, 100),
             badge: String(s?.badge || 'KEY').trim().slice(0, 32),
           }))
-        : items.slice(0, 4).map((it, idx) => ({
+        : items.slice(0, 3).map((it, idx) => ({
             number: String(idx + 1).padStart(2, '0'),
             title: it.title.replace(/^\d+[\.)]\s*/, ''),
             subtitle: it.subtitle,
             badge: it.badge || 'KEY',
           }));
+
+    const fallbackPool = [
+      ...items.map((it) => ({
+        title: it.title.replace(/^\d+[\.)]\s*/, ''),
+        subtitle: it.subtitle,
+        badge: it.badge || 'TRACE',
+      })),
+      ...(takeaway ? [{ title: takeaway, subtitle: '', badge: 'CORE' }] : []),
+      { title: headline, subtitle: '', badge: 'KEY' },
+    ];
+
+    const steps = [...baseSteps];
+    for (const candidate of fallbackPool) {
+      if (steps.length >= 3) break;
+      const dup = steps.some(
+        (st) => st.title.toLowerCase() === String(candidate.title || '').trim().toLowerCase()
+      );
+      if (!candidate.title || dup) continue;
+      steps.push({
+        number: String(steps.length + 1).padStart(2, '0'),
+        title: String(candidate.title).trim().slice(0, 72),
+        subtitle: String(candidate.subtitle || '').trim().slice(0, 100),
+        badge: String(candidate.badge || 'KEY').trim().slice(0, 32),
+      });
+    }
+
+    while (steps.length < 3) {
+      steps.push({
+        number: String(steps.length + 1).padStart(2, '0'),
+        title: steps.length === 1 ? 'Core Failure Guard' : 'Follow @traced.system',
+        subtitle: steps.length === 1 ? 'Protect latency & state under peak load' : 'Daily system breakdowns',
+        badge: steps.length === 1 ? 'TRACE' : 'FLOW',
+      });
+    }
+
+    const rawCta = String(data.ctaLabel || 'FOLLOW @TRACED.SYSTEM').trim();
+    const ctaLabel = /subscribe/i.test(rawCta) ? 'FOLLOW @TRACED.SYSTEM' : rawCta.slice(0, 40);
     return {
       steps,
-      ctaLabel: String(data.ctaLabel || 'SAVE FOR INTERVIEW').trim().slice(0, 40),
+      ctaLabel,
       questionText: String(data.questionText || takeaway || '').trim().slice(0, 140),
     };
   }
@@ -541,6 +578,17 @@ const capStoryboardScenes = (scenes, maxScenes = 8) => {
  * @param {number} [durationSeconds=45]
  * @returns {Array<object>}
  */
+const normalizeTtsBrandHandle = (rawText) =>
+  String(rawText || '')
+    .replace(/@?traced\.system/gi, 'traced system')
+    .trim();
+
+const normalizeNarrationSpacing = (rawText) =>
+  String(rawText || '')
+    .replace(/(@?traced\.system)([A-Za-z0-9]+)/gi, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) => {
   const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
   const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
@@ -548,8 +596,8 @@ export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) 
   let prevVisualizerType = null;
 
   return capped.map((scene, idx) => {
-    const narration = String(scene.narration || '').trim();
-    const ttsText = String(scene.ttsText || narration).trim();
+    const narration = normalizeNarrationSpacing(scene.narration);
+    const ttsText = normalizeTtsBrandHandle(scene.ttsText || narration);
     const motionPlan = normalizeMotionPlan(scene, idx, count, prevVisualizerType);
     prevVisualizerType = motionPlan.visualizerType;
     return {
@@ -860,7 +908,7 @@ export const normalizeIsometricStoryboard = ({
 
   const scenes = capped.map((scene, idx) => {
     const narration = String(scene.narration || '').trim();
-    const ttsText = String(scene.ttsText || narration).trim();
+    const ttsText = normalizeTtsBrandHandle(scene.ttsText || narration);
     const rawPlan = scene.dioramaPlan || {};
     const fallbackEntity = worldEntities[idx % worldEntities.length];
 
