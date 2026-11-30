@@ -293,16 +293,26 @@ const normalizeVisualizerData = ({
   if (visualizerType === 'bar_comparison') {
     const prob = problemItems?.[0] || items[0] || {};
     const sol = solutionItems?.[0] || items[1] || {};
-    const beforeValue = Math.max(1, Number(data.beforeValue) || 1200);
-    const afterValue = Math.max(1, Number(data.afterValue) || 100);
+    const rawBefore = Number(data.beforeValue);
+    const rawAfter = Number(data.afterValue);
+    const beforeValue = Number.isFinite(rawBefore) && rawBefore > 0 ? rawBefore : 100;
+    const afterValue = Number.isFinite(rawAfter) && rawAfter > 0 ? rawAfter : 10;
+    const metricTitle = String(data.metricTitle || data.chartTitle || 'COMPARISON').trim().slice(0, 60);
     return {
-      chartTitle: String(data.chartTitle || headline).trim().slice(0, 60),
+      metricTitle,
+      chartTitle: metricTitle,
       beforeLabel: String(data.beforeLabel || prob.title || 'Unoptimized').trim().slice(0, 40),
       beforeValue,
-      beforeDisplay: String(data.beforeDisplay || prob.badge || String(beforeValue)).trim().slice(0, 28),
+      ...(data.beforeUnit ? { beforeUnit: String(data.beforeUnit).trim().slice(0, 24) } : {}),
+      ...(data.beforeDisplay || prob.badge
+        ? { beforeDisplay: String(data.beforeDisplay || prob.badge).trim().slice(0, 28) }
+        : {}),
       afterLabel: String(data.afterLabel || sol.title || 'Optimized').trim().slice(0, 40),
       afterValue,
-      afterDisplay: String(data.afterDisplay || sol.badge || String(afterValue)).trim().slice(0, 28),
+      ...(data.afterUnit ? { afterUnit: String(data.afterUnit).trim().slice(0, 24) } : {}),
+      ...(data.afterDisplay || sol.badge
+        ? { afterDisplay: String(data.afterDisplay || sol.badge).trim().slice(0, 28) }
+        : {}),
       multiplierBadge: String(data.multiplierBadge || connectorLabel || '~10x BETTER').trim().slice(0, 32),
     };
   }

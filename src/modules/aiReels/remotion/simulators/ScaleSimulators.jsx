@@ -8,6 +8,10 @@ import {
   resolveTonePalette,
 } from './simulatorUtils.js';
 import { BlueprintCard, TerminalHeaderBar } from './SimulatorPrimitives.jsx';
+export {
+  BarComparisonChart,
+  BarComparisonChart as BarComparisonSimulator,
+} from './BarComparisonChart.jsx';
 
 /**
  * Simulator 1: Rolling Numeric Counter + Scaled Dot-Matrix Grid + Real Impact Rows (`stat_counter`)
@@ -436,168 +440,6 @@ export const ResourceGaugeSimulator = ({ data, frame, sceneFrames, theme }) => {
           >
             {beat3FooterBadge}
           </span>
-        </div>
-      </div>
-    </BlueprintCard>
-  );
-};
-
-/**
- * Simulator 3: Animated Before-vs-After Bar Comparison with Multiplier Callout (`bar_comparison`)
- */
-export const BarComparisonSimulator = ({ data, frame, sceneFrames, theme }) => {
-  const { fps } = useVideoConfig();
-  const beats = getSceneBeats(frame, sceneFrames);
-
-  const beforeVal = Math.max(1, Number(data.beforeValue) || 1300);
-  const afterVal = Math.max(1, Number(data.afterValue) || 100);
-  const maxVal = Math.max(beforeVal, afterVal);
-
-  const beforePct = Math.max(12, Math.round((beforeVal / maxVal) * 100));
-  const afterPct = Math.max(8, Math.round((afterVal / maxVal) * 100));
-
-  const redAnim = spring({
-    frame: Math.max(0, frame - 6),
-    fps,
-    config: { damping: 15, stiffness: 110 },
-  });
-  const greenAnim = spring({
-    frame: Math.max(0, frame - beats.beat2Start),
-    fps,
-    config: { damping: 14, stiffness: 120 },
-  });
-  const badgePop = spring({
-    frame: Math.max(0, frame - beats.beat3Start),
-    fps,
-    config: { damping: 12, stiffness: 170 },
-  });
-
-  const maxBarPx = 360;
-  const redHeight = Math.round(((beforePct / 100) * maxBarPx) * redAnim);
-  const greenHeight = Math.round(((afterPct / 100) * maxBarPx) * greenAnim);
-
-  const redPalette = resolveTonePalette('danger', theme);
-  const greenPalette = resolveTonePalette('ok', theme);
-
-  return (
-    <BlueprintCard theme={theme} frame={frame} fps={fps} padding="0">
-      <TerminalHeaderBar
-        title={data.chartTitle || 'PERFORMANCE BENCHMARK COMPARISON'}
-        rightBadge={beats.beatIndex === 2 ? data.multiplierBadge || '~10x FASTER' : 'BENCHMARK'}
-        rightTone={beats.beatIndex === 2 ? 'ok' : 'info'}
-        theme={theme}
-      />
-
-      <div style={{ padding: '32px 34px', display: 'flex', flexDirection: 'column', gap: 26 }}>
-        {/* Bar Plot Arena */}
-        <div
-          style={{
-            position: 'relative',
-            height: 460,
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'space-around',
-            gap: 48,
-            padding: '24px 36px 20px',
-            borderRadius: 18,
-            backgroundColor: Boolean(theme.isLight) ? '#F8FAFC' : 'rgba(255,255,255,0.02)',
-            borderBottom: `2px solid ${theme.cardBorder || 'rgba(255,255,255,0.16)'}`,
-          }}
-        >
-          {/* Red Before Bar */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 250 }}>
-            <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 32,
-                fontWeight: 900,
-                color: redPalette.color,
-                marginBottom: 12,
-                opacity: redAnim,
-              }}
-            >
-              {data.beforeDisplay || formatCounterNumber(beforeVal)}
-            </span>
-            <div
-              style={{
-                width: '100%',
-                height: Math.max(24, redHeight),
-                borderRadius: '18px 18px 6px 6px',
-                background: `linear-gradient(180deg, ${redPalette.color} 0%, ${redPalette.bg} 100%)`,
-                border: `2px solid ${redPalette.border}`,
-                boxShadow: `0 0 28px ${redPalette.color}33`,
-              }}
-            />
-          </div>
-
-          {/* Green After Bar */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 250 }}>
-            <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 32,
-                fontWeight: 900,
-                color: greenPalette.color,
-                marginBottom: 12,
-                opacity: greenAnim,
-              }}
-            >
-              {data.afterDisplay || formatCounterNumber(afterVal)}
-            </span>
-            <div
-              style={{
-                width: '100%',
-                height: Math.max(20, greenHeight),
-                borderRadius: '18px 18px 6px 6px',
-                background: `linear-gradient(180deg, ${greenPalette.color} 0%, ${greenPalette.bg} 100%)`,
-                border: `2px solid ${greenPalette.border}`,
-                boxShadow: `0 0 28px ${greenPalette.color}33`,
-              }}
-            />
-          </div>
-
-          {/* Floating Multiplier Badge Pill */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 28,
-              right: 28,
-              padding: '12px 24px',
-              borderRadius: 999,
-              backgroundColor: greenPalette.bg,
-              border: `2px solid ${greenPalette.color}`,
-              boxShadow: `0 0 28px ${greenPalette.color}44`,
-              fontFamily: FONT_MONO,
-              fontSize: 26,
-              fontWeight: 900,
-              color: '#FFFFFF',
-              opacity: badgePop,
-              transform: `scale(${0.8 + badgePop * 0.2})`,
-            }}
-          >
-            {data.multiplierBadge || '~10x BETTER'}
-          </div>
-        </div>
-
-        {/* Column Footer Labels */}
-        <div style={{ display: 'flex', justifyContent: 'space-around', gap: 48, padding: '0 36px' }}>
-          <div style={{ textAlign: 'center', width: 250 }}>
-            <div style={{ fontFamily: FONT_MONO, fontSize: 18, color: redPalette.color, fontWeight: 800 }}>
-              BEFORE
-            </div>
-            <div style={{ fontFamily: FONT_SANS, fontSize: 28, fontWeight: 800, color: theme.textPrimary, marginTop: 4 }}>
-              {data.beforeLabel || 'Naive Approach'}
-            </div>
-          </div>
-
-          <div style={{ textAlign: 'center', width: 250 }}>
-            <div style={{ fontFamily: FONT_MONO, fontSize: 18, color: greenPalette.color, fontWeight: 800 }}>
-              AFTER
-            </div>
-            <div style={{ fontFamily: FONT_SANS, fontSize: 28, fontWeight: 800, color: theme.textPrimary, marginTop: 4 }}>
-              {data.afterLabel || 'Optimized Path'}
-            </div>
-          </div>
         </div>
       </div>
     </BlueprintCard>

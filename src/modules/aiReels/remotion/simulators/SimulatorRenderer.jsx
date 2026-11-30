@@ -1,6 +1,6 @@
 import React from 'react';
+import { BarComparisonChart } from './BarComparisonChart.jsx';
 import {
-  BarComparisonSimulator,
   ResourceGaugeSimulator,
   StatCounterSimulator,
 } from './ScaleSimulators.jsx';
@@ -19,7 +19,7 @@ const SIMULATOR_MAP = {
   resource_gauge: ResourceGaugeSimulator,
   live_data_table: LiveDataTableSimulator,
   node_cluster: NodeClusterSimulator,
-  bar_comparison: BarComparisonSimulator,
+  bar_comparison: BarComparisonChart,
   code_inspector: CodeInspectorSimulator,
   interview_dialogue: InterviewDialogueSimulator,
   kinetic_recap: KineticRecapSimulator,

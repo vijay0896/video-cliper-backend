@@ -117,12 +117,15 @@ const visualizerDataSchema = z
     nodeCount: z.coerce.number().int().min(4).max(100).optional(),
 
     // bar_comparison
+    metricTitle: z.string().max(60).optional(),
     chartTitle: z.string().max(60).optional(),
     beforeLabel: z.string().max(40).optional(),
     beforeValue: z.coerce.number().min(0).optional(),
+    beforeUnit: z.string().max(24).optional(),
     beforeDisplay: z.string().max(28).optional(),
     afterLabel: z.string().max(40).optional(),
     afterValue: z.coerce.number().min(0).optional(),
+    afterUnit: z.string().max(24).optional(),
     afterDisplay: z.string().max(28).optional(),
     multiplierBadge: z.string().max(32).optional(),
 
