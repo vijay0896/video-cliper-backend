@@ -39,6 +39,16 @@ export const StatCounterSimulator = ({ data, frame, sceneFrames, theme }) => {
   );
 
   const impactRows = Array.isArray(data.impactRows) ? data.impactRows.slice(0, 3) : [];
+  const stateBlob = `${data.matrixTitle || ''} ${data.valueSuffix || ''} ${data.gridLabel || ''} ${data.statusBadge || ''} ${impactRows[0]?.title || ''} ${impactRows[0]?.badge || ''}`;
+  const isFailOpen = /fail[- ]?open|bypass|traffic allowed/i.test(stateBlob);
+  const resolvedFinalBadge =
+    data.statusBadge ||
+    data.peakBadge ||
+    (isFailOpen ? 'FAIL-OPEN ACTIVE · TRAFFIC ALLOWED' : impactRows[0]?.badge || 'THRESHOLD HIT');
+  const resolvedStreamBadge =
+    data.streamBadge || (isFailOpen ? 'FAIL-OPEN MODE' : 'STREAMING');
+  const resolvedFinalTone =
+    data.statusTone || (isFailOpen ? 'warn' : impactRows[0]?.status || 'warn');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
@@ -46,8 +56,8 @@ export const StatCounterSimulator = ({ data, frame, sceneFrames, theme }) => {
       <BlueprintCard theme={theme} frame={frame} fps={fps} padding="0">
         <TerminalHeaderBar
           title={data.matrixTitle || 'LIVE TELEMETRY COUNTER'}
-          rightBadge={beats.beatIndex === 2 ? 'PEAK REACHED' : 'STREAMING'}
-          rightTone={beats.beatIndex === 2 ? 'warn' : 'info'}
+          rightBadge={beats.beatIndex === 2 ? resolvedFinalBadge : resolvedStreamBadge}
+          rightTone={beats.beatIndex === 2 ? resolvedFinalTone : 'info'}
           theme={theme}
         />
 
@@ -251,6 +261,42 @@ export const ResourceGaugeSimulator = ({ data, frame, sceneFrames, theme }) => {
     config: { damping: 14, stiffness: 150 },
   });
 
+  const isFailOpen = /fail[- ]?open|bypass|traffic allowed/i.test(
+    `${data.fixLabel || ''} ${data.fixBadge || ''} ${data.statusBadge || ''} ${data.nodeTitle || ''} ${data.nodeSubtitle || ''}`
+  );
+  const headerBadge =
+    beats.beatIndex === 2 && isFailOpen
+      ? data.statusBadge || 'FAIL-OPEN ACTIVE'
+      : isDanger
+        ? 'CRITICAL LOAD'
+        : beats.beatIndex === 2 && recovers
+          ? data.statusBadge || 'STABILIZED'
+          : 'HEALTHY';
+  const headerTone =
+    beats.beatIndex === 2 && isFailOpen ? data.statusTone || 'warn' : statusTone;
+  const beat3BannerText =
+    beats.beatIndex === 2 && isFailOpen
+      ? data.fixLabel || 'Cache Down — Bypassing Rate Limit (Fail-Open)'
+      : beats.beatIndex === 2 && recovers
+        ? data.fixLabel || 'Rate Limit + Cache Shield Activated'
+        : isDanger
+          ? 'Bottleneck: Unbounded Traffic Spike'
+          : 'Baseline Traffic Nominal';
+  const beat3FooterBadge =
+    beats.beatIndex === 2 && isFailOpen
+      ? data.fixBadge || 'FAIL-OPEN ACTIVE · TRAFFIC ALLOWED'
+      : beats.beatIndex === 2 && recovers
+        ? data.fixBadge || 'PROTECTED'
+        : isDanger
+          ? 'OVERLOAD'
+          : 'NOMINAL';
+  const beat3FooterPalette =
+    beats.beatIndex === 2 && isFailOpen
+      ? resolveTonePalette('warn', theme)
+      : beats.beatIndex === 2 && recovers
+        ? resolveTonePalette('ok', theme)
+        : palette;
+
   return (
     <BlueprintCard
       theme={theme}
@@ -262,8 +308,8 @@ export const ResourceGaugeSimulator = ({ data, frame, sceneFrames, theme }) => {
     >
       <TerminalHeaderBar
         title={data.nodeTitle || 'PRIMARY SERVER & DB CLUSTER'}
-        rightBadge={isDanger ? 'CRITICAL LOAD' : beats.beatIndex === 2 && recovers ? 'STABILIZED' : 'HEALTHY'}
-        rightTone={statusTone}
+        rightBadge={headerBadge}
+        rightTone={headerTone}
         theme={theme}
       />
 
@@ -367,30 +413,28 @@ export const ResourceGaugeSimulator = ({ data, frame, sceneFrames, theme }) => {
           style={{
             padding: '18px 22px',
             borderRadius: 16,
-            backgroundColor: beats.beatIndex === 2 && recovers ? 'rgba(16, 185, 129, 0.14)' : palette.bg,
-            border: `1.5px solid ${beats.beatIndex === 2 && recovers ? 'rgba(16, 185, 129, 0.55)' : palette.border}`,
+            backgroundColor: beat3FooterPalette.bg,
+            border: `1.5px solid ${beat3FooterPalette.border}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 14,
             opacity: beats.beatIndex === 2 ? fixPop : 0.75,
           }}
         >
-          <span style={{ fontFamily: FONT_SANS, fontSize: 26, fontWeight: 700, color: theme.textPrimary }}>
-            {beats.beatIndex === 2 && recovers
-              ? data.fixLabel || 'Rate Limit + Cache Shield Activated'
-              : isDanger
-                ? 'Bottleneck: Unbounded Traffic Spike'
-                : 'Baseline Traffic Nominal'}
+          <span style={{ fontFamily: FONT_SANS, fontSize: 25, fontWeight: 700, color: theme.textPrimary }}>
+            {beat3BannerText}
           </span>
           <span
             style={{
               fontFamily: FONT_MONO,
-              fontSize: 20,
+              fontSize: 19,
               fontWeight: 800,
-              color: beats.beatIndex === 2 && recovers ? '#10B981' : palette.color,
+              color: beat3FooterPalette.color,
+              whiteSpace: 'nowrap',
             }}
           >
-            {beats.beatIndex === 2 && recovers ? 'PROTECTED' : isDanger ? 'OVERLOAD' : 'NOMINAL'}
+            {beat3FooterBadge}
           </span>
         </div>
       </div>

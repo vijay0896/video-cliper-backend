@@ -73,6 +73,8 @@ const SceneFrame = ({
   const pillBg = theme.pillBg || `${theme.accentPrimary}1F`;
   const pillText = theme.pillText || theme.accentPrimary;
   const pillBorder = isLight ? `${theme.accentPrimary}38` : `${theme.accentPrimary}66`;
+  const isRecapScene =
+    plan.visualizerType === 'kinetic_recap' || plan.sceneType === 'recap_list';
 
   const takeawayBg = isLight ? '#FFF7ED' : `${theme.accentSecondary}16`;
   const takeawayBorder = isLight ? '#FDBA74' : `${theme.accentSecondary}55`;
@@ -104,17 +106,17 @@ const SceneFrame = ({
         />
       )}
 
-      {/* Scene Pill Tag + Bold Headline (width ~960px centered) */}
+      {/* Scene Pill Tag + Bold Headline (top ~188..370 above y:440 card frame) */}
       <div
         style={{
           position: 'absolute',
-          top: 138,
+          top: 188,
           left: 60,
           right: 60,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-start',
-          gap: 10,
+          gap: 12,
           transform: `translateY(${(1 - headerEnter) * 18}px)`,
           opacity: headerEnter,
           zIndex: 20,
@@ -125,7 +127,7 @@ const SceneFrame = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: 10,
-            padding: '7px 18px',
+            padding: '8px 20px',
             borderRadius: 999,
             backgroundColor: pillBg,
             border: `1.5px solid ${pillBorder}`,
@@ -159,7 +161,7 @@ const SceneFrame = ({
           style={{
             margin: 0,
             fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontSize: 48,
+            fontSize: 50,
             fontWeight: 900,
             lineHeight: 1.12,
             letterSpacing: '-0.02em',
@@ -171,65 +173,78 @@ const SceneFrame = ({
         </h1>
       </div>
 
-      {/* Center Animated Interactive Simulator Stage (safe middle zone y: 300..1540, width ~960px) */}
+      {/* Main Interactive Simulator Stage centered cleanly inside y: 440..1360 (~14% boosted scale) */}
       <div
         style={{
           position: 'absolute',
-          top: 302,
-          left: 60,
-          right: 60,
-          bottom: 370,
+          top: 440,
+          left: 48,
+          right: 48,
+          height: 920,
           display: 'flex',
-          flexDirection: 'column',
+          alignItems: 'center',
           justifyContent: 'center',
-          gap: 20,
           zIndex: 15,
         }}
       >
-        <SceneStage
-          motionPlan={plan}
-          localFrame={localFrame}
-          sceneFrames={sceneFrames}
-          theme={theme}
-        />
+        <div
+          style={{
+            width: 840,
+            transform: 'scale(1.14)',
+            transformOrigin: 'center center',
+          }}
+        >
+          <SceneStage
+            motionPlan={plan}
+            localFrame={localFrame}
+            sceneFrames={sceneFrames}
+            theme={theme}
+          />
+        </div>
+      </div>
 
-        {plan.takeaway && (
-          <div
+      {/* Single Footer Takeaway Banner (suppressed on kinetic_recap so recap shows only 1 bottom banner) */}
+      {!isRecapScene && plan.takeaway && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 1392,
+            left: 60,
+            right: 60,
+            padding: '20px 28px',
+            borderRadius: 18,
+            backgroundColor: takeawayBg,
+            border: `1.5px solid ${takeawayBorder}`,
+            boxShadow: isLight ? '0 6px 18px rgba(15, 23, 42, 0.05)' : 'none',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            transform: `translateY(${(1 - takeawayEnter) * 16}px)`,
+            opacity: takeawayEnter,
+            zIndex: 18,
+          }}
+        >
+          <span
             style={{
-              padding: '18px 26px',
-              borderRadius: 18,
-              backgroundColor: takeawayBg,
-              border: `1.5px solid ${takeawayBorder}`,
-              boxShadow: isLight ? '0 6px 18px rgba(15, 23, 42, 0.05)' : 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              transform: `translateY(${(1 - takeawayEnter) * 18}px)`,
-              opacity: takeawayEnter,
+              width: 11,
+              height: 11,
+              borderRadius: 999,
+              backgroundColor: theme.accentSecondary,
+              flexShrink: 0,
+            }}
+          />
+          <span
+            style={{
+              fontSize: 27,
+              fontWeight: 700,
+              color: theme.textPrimary,
+              lineHeight: 1.3,
             }}
           >
-            <span
-              style={{
-                width: 11,
-                height: 11,
-                borderRadius: 999,
-                backgroundColor: theme.accentSecondary,
-                flexShrink: 0,
-              }}
-            />
-            <span
-              style={{
-                fontSize: 27,
-                fontWeight: 700,
-                color: theme.textPrimary,
-                lineHeight: 1.3,
-              }}
-            >
-              {plan.takeaway}
-            </span>
-          </div>
-        )}
-      </div>
+            {plan.takeaway}
+          </span>
+        </div>
+      )}
 
       {/* Bottom Synced Word-Level Captions */}
       {captions && (

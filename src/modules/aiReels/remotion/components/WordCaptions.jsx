@@ -2,17 +2,38 @@ import React, { useMemo } from 'react';
 import { spring, useVideoConfig } from 'remotion';
 
 /**
+ * Strips stray wrapping single/double quotes (including immediately before trailing punctuation
+ * such as `'traffic` or `karna'.` or `Bucket'`) while preserving apostrophes inside words.
+ * @param {string} raw
+ * @returns {string}
+ */
+const sanitizeCaptionWord = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^['"“”‘’`]+/, '')
+    .replace(/['"“”‘’`]+([.,!?;:]*)$/, '$1')
+    .trim();
+
+/**
  * Groups word timings into balanced 3-4 word / <=34 char chunks so subtitles render cleanly
  * across at most 2 tight centered lines without 1-word orphans.
  */
 const groupWordPhrases = (wordTimings = []) => {
   if (!Array.isArray(wordTimings) || wordTimings.length === 0) return [];
+  const cleaned = wordTimings
+    .map((item) => ({
+      ...item,
+      word: sanitizeCaptionWord(item?.word),
+    }))
+    .filter((item) => item.word.length > 0);
+  if (cleaned.length === 0) return [];
+
   const phrases = [];
   let bucket = [];
   let charCount = 0;
 
-  for (const item of wordTimings) {
-    const wordLen = String(item?.word || '').length;
+  for (const item of cleaned) {
+    const wordLen = item.word.length;
     const wouldOverflow = bucket.length >= 4 || (bucket.length >= 2 && charCount + wordLen + 1 > 34);
     if (wouldOverflow) {
       phrases.push(bucket);

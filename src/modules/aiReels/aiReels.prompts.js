@@ -65,15 +65,17 @@ export const buildScriptWriterPrompt = ({
 
   return `You are a Staff Systems Engineer writing a viral ${durationSeconds}-second 9:16 tech reel (Under The Hood / System Design 101 style) explaining strictly ONE topic: "${topic}".
 
-1. STRICT SINGLE-TOPIC DISCIPLINE (ZERO DRIFT):
-- Stay 100% focused on "${topic}" from the first word to the last word!
-- NEVER inject unrelated topics (e.g., NEVER mix UPI T+1 bank reconciliation into a Rate Limiter reel, or Docker layers into a SQL Indexing reel). Every single example, identifier, metric, and failure case MUST belong directly to "${topic}".
+1. STRICT SINGLE-TOPIC & SINGLE-DOMAIN DISCIPLINE (ZERO CROSS-TOPIC DRIFT):
+- Stay 100% focused on "${topic}" and its exact technical domain from the first word to the last word!
+- Every paragraph, analogy, example identifier, and failure edge case MUST belong 100% to the requested topic's domain.
+- NEVER inject banking/payment concepts (such as "T+1 reconciliation", "paise debit", "UPI switch", or "HSM") into non-payment topics like OTP Rate Limiting, DNS, Caching, Indexing, or Deployments!
+- Only discuss payment/bank flows if "${topic}" itself is a payments/fintech topic; otherwise use strictly domain-native edge cases (e.g., for OTP Rate Limiting: Redis outage Fail-Open vs Fail-Closed, IP/NAT collisions, OTP expiry TTL; for Caching: Thundering Herd, stale TTL).
 
 2. NARRATIVE ARC (Conflict -> Concrete Math -> Mechanism -> 1-Line Takeaway):
 - Beat 1 — Hook (0–6s): Open directly with an interview challenge or jarring real scale number on "${topic}" (e.g., "10,000 req/sec aa gayi toh server kaise bachoge?"). Zero generic intros ("Aaj hum seekhenge...").
 - Beat 2 — Naive Failure with Real Math (6–20s): Show WHY the obvious fix crashes using concrete numbers (e.g., "1 OS thread = megabytes of RAM, 10,000 requests pe RAM full aur server OOM crash!", or "Full table scan = 1,300 ms latency").
-- Beat 3 — Core Mechanism with Real Identifiers (20–55s): Explain 1 to 2 core mechanisms using real identifiers, routes, and thresholds directly tied to "${topic}" (e.g., "user_42", "GET /api/login", "5 tokens/sec", "429 Too Many Requests", "Redis INCR + EXPIRE", "FOREIGN KEY"). Always pair technical terms with a crisp 3-5 word everyday analogy. STRICTLY BAN vague filler like "System Burnout", "Digital Diary Tracking", or "Magic Middleware".
-- Beat 4 — 1-Line Takeaway + Specific Curiosity Question (55–70s): Close with a single crisp architectural summary line + ONE sharp topic-specific engineering question to spark debate in comments (NO motivational fluff like "Keep building" or "FINIS").
+- Beat 3 — Core Mechanism & Domain Edge Case with Real Identifiers (20–55s): Explain 1 to 2 core mechanisms plus 1 realistic domain-specific failure edge case (e.g., "otp:+9198765 -> count: 3, ttl: 60s", "429 Too Many Requests", "Redis INCR + EXPIRE", or "Redis down ho toh Fail-Open vs Fail-Closed"). Always pair technical terms with a crisp 3-5 word everyday analogy. STRICTLY BAN vague filler like "System Burnout", "Digital Diary Tracking", or "Magic Middleware".
+- Beat 4 — 1-Line Takeaway + Specific Curiosity Question (55–70s): Close with a single crisp domain-accurate architectural summary line + ONE sharp topic-specific engineering question to spark debate in comments (NO motivational fluff like "Keep building" or "FINIS").
 
 3. RHYTHM & WORD BUDGET:
 - Short 6 to 12 word punchy spoken beats with sharp contrast ("Lekin yahan trap hai...", "Ab dekho magic:", "Result? Latency 13x kam.").
@@ -160,21 +162,21 @@ STRICT SINGLE-TOPIC & CONCRETE DATA RULE:
 - Use REAL concrete identifiers, numbers, and API/SQL strings ('user_42', 'GET /api/login', '429 BLOCKED', '1,300 ms -> 100 ms', 'SIZE: 30 MB -> 16 MB') inside every UI simulator. NEVER invent vague filler like "System Burnout" or "Digital Diary Tracking".
 
 CHOOSE FROM 8 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
-1. "stat_counter": Rolling counter + dot-matrix scale grid + impact rows.
-   "visualizerData": { "matrixTitle": "FAILED CHECKOUTS", "startValue": 0, "endValue": 900000, "valuePrefix": "", "valueSuffix": "FAILED REQUESTS", "highlightDots": 50, "totalDots": 500, "gridLabel": "50 ORANGE = CAPACITY · 450 DIM = DROPPED", "impactRows": [{ "title": "user_42 · GET /api/pay", "subtitle": "Queue saturated at peak", "status": "danger", "badge": "503 FAIL" }] }
-2. "resource_gauge": Server/DB cylinder + load bar animating Green -> Red Spike -> Green Recovery.
-   "visualizerData": { "nodeTitle": "Auth Postgres DB", "nodeSubtitle": "Primary Write Node", "unit": "QPS", "baselinePct": 12, "spikePct": 100, "recoveredPct": 14, "baselineMetric": "450 QPS", "spikeMetric": "10,000 QPS", "recoveredMetric": "1,600 QPS", "fixLabel": "Token Bucket Shield Active", "recovers": true }
-3. "live_data_table": Monospace SQL / Spreadsheet table with cell highlights, strikethrough & size drop.
-   "visualizerData": { "tableTitle": "orders_raw.sql", "columns": ["id", "user_id", "city", "status"], "rows": [{ "cells": ["01", "u_42", "BLR", "OK"], "highlight": true }, { "cells": ["02", "u_42", "BLR", "DUP"], "strike": true, "refArrow": "↑ FOREIGN KEY" }], "metricBefore": "SIZE: 30 MB", "metricAfter": "SIZE: 16 MB" }
-4. "node_cluster": Fleet rollout topology ("rolling_rack" | "blue_green" | "canary_grid").
+1. "stat_counter": Rolling counter + dot-matrix scale grid + impact rows. Include explicit semantic "statusBadge" & "statusTone" ("ok"|"warn"|"danger"|"info") matching the real outcome (e.g., "FAIL-OPEN ACTIVE · TRAFFIC ALLOWED" when failing open, not generic peak labels).
+   "visualizerData": { "matrixTitle": "FAILED CHECKOUTS", "startValue": 0, "endValue": 900000, "valuePrefix": "", "valueSuffix": "FAILED REQUESTS", "highlightDots": 50, "totalDots": 500, "gridLabel": "50 ORANGE = CAPACITY · 450 DIM = DROPPED", "statusBadge": "THRESHOLD HIT", "statusTone": "danger", "impactRows": [{ "title": "user_42 · GET /api/pay", "subtitle": "Queue saturated at peak", "status": "danger", "badge": "503 FAIL" }] }
+2. "resource_gauge": Server/DB cylinder + load bar animating Green -> Red Spike -> Recovery/Fail-Open state. Set "statusBadge", "statusTone", and "fixBadge" explicitly (e.g. for Fail-Open: "statusBadge": "FAIL-OPEN", "statusTone": "warn", "fixBadge": "FAIL-OPEN ACTIVE · TRAFFIC ALLOWED", "recovers": true).
+   "visualizerData": { "nodeTitle": "Auth Postgres DB", "nodeSubtitle": "Primary Write Node", "unit": "QPS", "baselinePct": 12, "spikePct": 100, "recoveredPct": 14, "baselineMetric": "450 QPS", "spikeMetric": "10,000 QPS", "recoveredMetric": "1,600 QPS", "fixLabel": "Token Bucket Shield Active", "fixBadge": "PROTECTED", "statusBadge": "STABILIZED", "statusTone": "ok", "recovers": true }
+3. "live_data_table": Monospace SQL / Spreadsheet table OR Redis key/counter state rows with cell highlights, strikethrough & metric/TTL transitions.
+   "visualizerData": { "tableTitle": "redis_rate_limits", "columns": ["key", "count", "limit", "ttl"], "rows": [{ "cells": ["otp:+9198765", "3", "5", "60s"], "highlight": true }, { "cells": ["otp:+9198765", "6", "5", "42s"], "strike": true, "refArrow": "429 BLOCKED" }], "metricBefore": "USAGE: 3 / 5", "metricAfter": "RESET IN 42s" }
+4. "node_cluster": RESERVE STRICTLY ONLY for deployment, rollout, or traffic-routing topics (Blue-Green deploy, Canary rollout, Rolling deploy, Load Balancing) ("rolling_rack" | "blue_green" | "canary_grid"). NEVER use "node_cluster" for Redis counters, OTP limits, token buckets, or session TTLs — use "code_inspector" or "live_data_table" instead!
    "visualizerData": { "variant": "blue_green", "clusterTitle": "Prod Gateway", "oldLabel": "BLUE v1", "newLabel": "GREEN v2", "nodeCount": 8 }
 5. "bar_comparison": Before-vs-After vertical bar chart with multiplier pill.
    "visualizerData": { "chartTitle": "QUERY LATENCY", "beforeLabel": "Full Scan", "beforeValue": 1300, "beforeDisplay": "1,300 ms", "afterLabel": "B-Tree Index", "afterValue": 100, "afterDisplay": "100 ms", "multiplierBadge": "~13x FASTER" }
-6. "code_inspector": Dark terminal/JSON/Lua script with syntax-highlighted line execution.
-   "visualizerData": { "filename": "rate_limit.lua", "lines": ["GET /api/login -> user_42", "TOKENS = REDIS.DECR(key)", "IF TOKENS < 0 RETURN 429"], "highlightLine": 2, "statusBadge": "429 TOO MANY REQUESTS", "statusTone": "danger" }
+6. "code_inspector": Dark terminal/JSON/Lua/Redis inspector with syntax-highlighted key/count/TTL state lines (IDEAL for Redis rate-limit buckets, OTP counters, session state, or API handlers).
+   "visualizerData": { "filename": "redis_otp_guard.json", "lines": ["otp:+9198765 -> { count: 3, limit: 5, ttl: \"60s\" }", "REDIS.INCR(\"otp:+9198765\") -> 6", "IF count > 5 RETURN 429_TOO_MANY_REQUESTS"], "highlightLine": 0, "statusBadge": "429 BLOCKED", "statusTone": "danger" }
 7. "interview_dialogue": Sequential Interviewer vs Candidate pushback chat bubbles.
    "visualizerData": { "interviewerName": "INTERVIEWER", "interviewerText": "10,000 req/sec aayi toh server kaise bachaoge?", "candidateName": "NAIVE FIX", "candidateText": "Har request pe ek naya OS thread spin kar denge!", "verdictBadge": "TRAP! OOM CRASH AT 10K THREADS", "verdictTone": "danger" }
-8. "kinetic_recap": Numbered 3-step interview checklist + Save/Comment question CTA.
+8. "kinetic_recap": Numbered 3-step interview checklist + ONE clean Save/Comment question CTA banner.
    "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }], "ctaLabel": "SAVE FOR INTERVIEW", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
 
 STRICT JSON OUTPUT RULES:

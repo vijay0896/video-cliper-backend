@@ -79,6 +79,8 @@ const visualizerDataSchema = z
     highlightDots: z.coerce.number().int().min(1).max(500).optional(),
     totalDots: z.coerce.number().int().min(10).max(1000).optional(),
     gridLabel: z.string().max(80).optional(),
+    peakBadge: z.string().max(48).optional(),
+    streamBadge: z.string().max(32).optional(),
     impactRows: z.array(impactRowSchema).max(4).optional(),
 
     // resource_gauge
@@ -92,6 +94,7 @@ const visualizerDataSchema = z
     spikeMetric: z.string().max(32).optional(),
     recoveredMetric: z.string().max(32).optional(),
     fixLabel: z.string().max(72).optional(),
+    fixBadge: z.string().max(48).optional(),
     recovers: z.boolean().optional(),
 
     // live_data_table

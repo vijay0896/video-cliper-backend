@@ -11,7 +11,7 @@ export const BlueprintCard = ({
   fps = 30,
   delay = 0,
   borderColor,
-  padding = '28px 30px',
+  padding = '32px 34px',
   style = {},
   children,
 }) => {

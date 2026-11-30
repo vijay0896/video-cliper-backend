@@ -161,7 +161,7 @@ const deriveContextualItems = ({ scene, headline, takeaway, sceneType, pillTag }
 
 const VISUALIZER_BY_SCENE = {
   hook_card: 'stat_counter',
-  architecture_flow: 'node_cluster',
+  architecture_flow: 'code_inspector',
   layer_stack: 'code_inspector',
   lookup_table: 'live_data_table',
   comparison_split: 'bar_comparison',
@@ -218,6 +218,10 @@ const normalizeVisualizerData = ({
       highlightDots,
       totalDots,
       gridLabel: String(data.gridLabel || `${highlightDots} / ${totalDots} ACTIVE CAPACITY`).trim().slice(0, 80),
+      ...(data.statusBadge ? { statusBadge: String(data.statusBadge).trim().slice(0, 48) } : {}),
+      ...(data.peakBadge ? { peakBadge: String(data.peakBadge).trim().slice(0, 48) } : {}),
+      ...(data.streamBadge ? { streamBadge: String(data.streamBadge).trim().slice(0, 32) } : {}),
+      ...(data.statusTone ? { statusTone: normalizeTone(data.statusTone, 'warn') } : {}),
       impactRows,
     };
   }
@@ -234,6 +238,9 @@ const normalizeVisualizerData = ({
       spikeMetric: String(data.spikeMetric || '10,000 QPS').trim().slice(0, 32),
       recoveredMetric: String(data.recoveredMetric || '1,400 QPS').trim().slice(0, 32),
       fixLabel: String(data.fixLabel || takeaway || 'Traffic Shield Active').trim().slice(0, 72),
+      ...(data.fixBadge ? { fixBadge: String(data.fixBadge).trim().slice(0, 48) } : {}),
+      ...(data.statusBadge ? { statusBadge: String(data.statusBadge).trim().slice(0, 48) } : {}),
+      ...(data.statusTone ? { statusTone: normalizeTone(data.statusTone, 'ok') } : {}),
       recovers: data.recovers !== false,
     };
   }
