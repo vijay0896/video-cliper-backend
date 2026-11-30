@@ -601,7 +601,7 @@ const WIDGET_RENDERERS = {
 };
 
 /**
- * Dispatcher rendering the scene's animated interactive UI Simulator HUD widget inside y: 150..640.
+ * Dispatcher rendering the scene's animated interactive UI Simulator HUD widget inside y: 170..640.
  */
 export const InteractiveHudWidget = ({ plan, localFrame, sceneFrames, environment }) => {
   const { fps } = useVideoConfig();
@@ -626,10 +626,10 @@ export const InteractiveHudWidget = ({ plan, localFrame, sceneFrames, environmen
     <div
       style={{
         position: 'absolute',
-        top: 150,
+        top: 170,
         left: 70,
         width: 940,
-        maxHeight: 490,
+        maxHeight: 470,
         backgroundColor: environment.hudBg || 'rgba(15, 22, 34, 0.88)',
         border: `1.5px solid ${environment.hudBorder || 'rgba(56, 189, 248, 0.35)'}`,
         borderRadius: 24,

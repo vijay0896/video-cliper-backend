@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AI_REELS_MODES,
+  DEFAULT_BRAND_HANDLE,
   DEFAULT_VISUAL_STYLE,
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
@@ -17,7 +18,11 @@ import {
  * @description Zod validation schemas for AI Tech Explainer (2D) and Isometric 3D Diorama Reels API endpoints.
  */
 
-const emptyToUndefined = (val) => (val === '' || val === null || val === undefined ? undefined : val);
+const emptyToUndefined = (val) => {
+  if (val === null || val === undefined) return undefined;
+  const trimmed = typeof val === 'string' ? val.trim() : val;
+  return trimmed === '' ? undefined : trimmed;
+};
 
 const optionalString = z.preprocess(
   emptyToUndefined,
@@ -293,6 +298,10 @@ export const generateReelSchema = z.object({
   dioramaEnvironment: z.preprocess(emptyToUndefined, z.string().trim().default('midnight_city')),
   voiceName: z.string().trim().default('Charon'),
   voiceStyle: VOICE_STYLE_ENUM.default('founder_explainer'),
+  brandHandle: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).max(40).default(DEFAULT_BRAND_HANDLE)
+  ),
   captions: z.boolean().default(true),
   showProgressBar: z.boolean().default(true),
   geminiApiKey: optionalString,

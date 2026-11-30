@@ -10,6 +10,7 @@ import { cleanupFiles } from '../render/render.utils.js';
 import {
   AI_REELS_MODES,
   AI_REELS_PROGRESS,
+  DEFAULT_BRAND_HANDLE,
   DEFAULT_VISUAL_STYLE,
 } from './aiReels.constants.js';
 import {
@@ -155,6 +156,8 @@ export class AiReelsService {
     const jobDir = path.join(env.OUTPUT_DIR, `aireel_${jobId}`);
     fs.mkdirSync(jobDir, { recursive: true });
 
+    const brandHandle = String(payload.brandHandle || '').trim() || DEFAULT_BRAND_HANDLE;
+
     const job = {
       id: jobId,
       status: 'pending',
@@ -162,6 +165,7 @@ export class AiReelsService {
       title: payload.title || 'Tech Explainer Reel',
       mode: payload.mode || AI_REELS_MODES.TECH_EXPLAINER,
       visualStyle: payload.visualStyle || DEFAULT_VISUAL_STYLE,
+      brandHandle,
       logs: ['AI Reel job queued for generation'],
       scenes: payload.scenes || [],
       result: null,
@@ -245,9 +249,11 @@ export class AiReelsService {
       dioramaEnvironment = 'midnight_city',
       voiceName = 'Charon',
       voiceStyle = 'founder_explainer',
+      brandHandle: rawBrandHandle,
       captions = true,
       showProgressBar = true,
     } = payload;
+    const brandHandle = String(rawBrandHandle || '').trim() || DEFAULT_BRAND_HANDLE;
 
     const tempFilesToClean = [];
     const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
@@ -346,6 +352,7 @@ export class AiReelsService {
         visualStyle,
         dioramaEnvironment,
         worldMap,
+        brandHandle,
         captions,
         showProgressBar,
         outputPath: finalPath,
@@ -368,6 +375,7 @@ export class AiReelsService {
           visualStyle,
           dioramaEnvironment,
           worldMap,
+          brandHandle,
           voiceName,
           voiceStyle,
           voiceEngine: voiceovers[0]?.engine || 'unknown',

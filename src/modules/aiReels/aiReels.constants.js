@@ -125,6 +125,7 @@ export const VALID_HUD_WIDGET_TYPES = [
 ];
 
 export const DEFAULT_VISUAL_STYLE = 'dark_blueprint';
+export const DEFAULT_BRAND_HANDLE = '@traced.system';
 
 export const VISUAL_STYLES = {
   dark_blueprint: {

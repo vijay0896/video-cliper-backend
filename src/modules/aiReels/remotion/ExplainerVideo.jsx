@@ -8,6 +8,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
+import { BrandWatermark } from './BrandWatermark.jsx';
 import { ProgressBar } from './components/ProgressBar.jsx';
 import { WordCaptions } from './components/WordCaptions.jsx';
 import { SimulatorRenderer } from './simulators/SimulatorRenderer.jsx';
@@ -106,11 +108,11 @@ const SceneFrame = ({
         />
       )}
 
-      {/* Scene Pill Tag + Bold Headline (top ~188..370 above y:440 card frame) */}
+      {/* Scene Pill Tag + Bold Headline (top ~196..375 clearly below y:92..134 watermark & above y:440 card frame) */}
       <div
         style={{
           position: 'absolute',
-          top: 188,
+          top: 196,
           left: 60,
           right: 60,
           display: 'flex',
@@ -261,6 +263,7 @@ const SceneFrame = ({
 export const ExplainerVideo = ({
   theme,
   scenes = [],
+  brandHandle = DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
   bgmUrl = null,
@@ -357,6 +360,9 @@ export const ExplainerVideo = ({
           />
         </Sequence>
       ))}
+
+      {/* Permanent Theme-Aware Brand Watermark */}
+      <BrandWatermark handle={brandHandle} isLight={isLight} />
     </AbsoluteFill>
   );
 };

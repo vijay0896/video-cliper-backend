@@ -11,6 +11,7 @@ import { AppError } from '../../core/utils/appError.js';
 import {
   AI_REELS_MODES,
   AI_REELS_PROGRESS,
+  DEFAULT_BRAND_HANDLE,
   DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
   VISUAL_STYLES,
@@ -242,6 +243,7 @@ export const renderExplainerReel = async ({
   visualStyle = DEFAULT_VISUAL_STYLE,
   dioramaEnvironment = 'midnight_city',
   worldMap = null,
+  brandHandle = DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
   outputPath,
@@ -256,6 +258,7 @@ export const renderExplainerReel = async ({
     const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES[DEFAULT_VISUAL_STYLE];
     const environment =
       DIORAMA_ENVIRONMENTS[dioramaEnvironment] || DIORAMA_ENVIRONMENTS.midnight_city;
+    const safeBrandHandle = String(brandHandle || '').trim() || DEFAULT_BRAND_HANDLE;
 
     const remotionScenes = scenes.map((scene) => ({
       index: scene.index,
@@ -276,6 +279,7 @@ export const renderExplainerReel = async ({
           title: title || '3D Isometric Diorama',
           environment,
           worldMap: worldMap || { worldEntities: [], paths: [] },
+          brandHandle: safeBrandHandle,
           captions: Boolean(captions),
           showProgressBar: Boolean(showProgressBar),
           bgmUrl,
@@ -285,6 +289,7 @@ export const renderExplainerReel = async ({
       : {
           title: title || 'Tech Explainer Reel',
           theme,
+          brandHandle: safeBrandHandle,
           captions: Boolean(captions),
           showProgressBar: Boolean(showProgressBar),
           bgmUrl,

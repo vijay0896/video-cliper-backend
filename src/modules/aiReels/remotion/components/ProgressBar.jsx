@@ -21,12 +21,12 @@ export const ProgressBar = ({
     <div
       style={{
         position: 'absolute',
-        top: 64,
+        top: 50,
         left: 60,
         right: 60,
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
+        gap: 14,
         zIndex: 30,
       }}
     >
@@ -62,7 +62,7 @@ export const ProgressBar = ({
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           alignItems: 'center',
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
           fontSize: 20,
@@ -72,7 +72,6 @@ export const ProgressBar = ({
           fontWeight: isLight ? 600 : 500,
         }}
       >
-        <span>SYSTEM EXPLAINER</span>
         <span style={{ color: theme.accentPrimary, fontWeight: 700 }}>
           {String(activeSceneIndex + 1).padStart(2, '0')} /{' '}
           {String(safeTotal).padStart(2, '0')}

@@ -8,6 +8,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
+import { BrandWatermark } from './BrandWatermark.jsx';
 import { getSceneDurationFrames } from './stagger.js';
 import { IsometricWorld } from './isometric/IsometricWorld.jsx';
 import { FloatingHudLayer } from './isometric/FloatingHudLayer.jsx';
@@ -28,6 +30,7 @@ export const IsometricExplainerVideo = ({
   environment,
   worldMap = { worldEntities: [], paths: [] },
   scenes = [],
+  brandHandle = DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
   bgmUrl = null,
@@ -127,6 +130,9 @@ export const IsometricExplainerVideo = ({
           showProgressBar={showProgressBar}
         />
       )}
+
+      {/* Permanent Theme-Aware Brand Watermark */}
+      <BrandWatermark handle={brandHandle} isLight={false} />
     </AbsoluteFill>
   );
 };

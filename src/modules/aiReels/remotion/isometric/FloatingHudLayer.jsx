@@ -245,7 +245,7 @@ export const FloatingHudLayer = ({
         <div
           style={{
             position: 'absolute',
-            top: 56,
+            top: 46,
             left: 70,
             right: 70,
             display: 'flex',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Composition } from 'remotion';
+import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
 import { ExplainerVideo } from './ExplainerVideo.jsx';
 import { createMetadataCalculator } from './stagger.js';
 
@@ -31,6 +32,7 @@ const DEFAULT_THEME = {
 const DEFAULT_PROPS = {
   title: 'System Design Explainer',
   theme: DEFAULT_THEME,
+  brandHandle: DEFAULT_BRAND_HANDLE,
   captions: true,
   showProgressBar: true,
   bgmUrl: null,

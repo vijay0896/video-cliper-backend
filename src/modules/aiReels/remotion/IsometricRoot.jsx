@@ -1,5 +1,6 @@
 import React from 'react';
 import { Composition } from 'remotion';
+import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
 import { IsometricExplainerVideo } from './IsometricExplainerVideo.jsx';
 import { createMetadataCalculator } from './stagger.js';
 
@@ -29,6 +30,7 @@ const DEFAULT_ENV = {
 const DEFAULT_ISO_PROPS = {
   title: '3D Isometric Diorama',
   environment: DEFAULT_ENV,
+  brandHandle: DEFAULT_BRAND_HANDLE,
   worldMap: {
     worldEntities: [
       { id: 'client_app', type: 'user', label: 'Client App', x: -3.0, z: 2.2, color: '#38BDF8' },
