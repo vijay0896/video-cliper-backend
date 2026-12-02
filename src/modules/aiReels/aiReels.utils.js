@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { env } from '../../config/env.js';
 import { AppError } from '../../core/utils/appError.js';
 import {
+  DEFAULT_BRAND_HANDLE,
   DEFAULT_MOTION_PLAN,
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
@@ -186,7 +187,11 @@ const normalizeVisualizerData = ({
   items = [],
   problemItems,
   solutionItems,
+  brandHandle,
 }) => {
+  const rawBrand = String(brandHandle || '').trim() || env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
+  const normalizedBrand = rawBrand.startsWith('@') ? rawBrand : `@${rawBrand}`;
+  const followCta = `FOLLOW ${normalizedBrand.toUpperCase()}`;
   const data = rawData && typeof rawData === 'object' ? { ...rawData } : {};
 
   if (visualizerType === 'stat_counter') {
@@ -372,14 +377,14 @@ const normalizeVisualizerData = ({
     while (steps.length < 3) {
       steps.push({
         number: String(steps.length + 1).padStart(2, '0'),
-        title: steps.length === 1 ? 'Core Failure Guard' : 'Follow @traced.system',
+        title: steps.length === 1 ? 'Core Failure Guard' : `Follow ${normalizedBrand}`,
         subtitle: steps.length === 1 ? 'Protect latency & state under peak load' : 'Daily system breakdowns',
         badge: steps.length === 1 ? 'TRACE' : 'FLOW',
       });
     }
 
-    const rawCta = String(data.ctaLabel || 'FOLLOW @TRACED.SYSTEM').trim();
-    const ctaLabel = /subscribe/i.test(rawCta) ? 'FOLLOW @TRACED.SYSTEM' : rawCta.slice(0, 40);
+    const rawCta = String(data.ctaLabel || followCta).trim();
+    const ctaLabel = /subscribe/i.test(rawCta) ? followCta : rawCta.slice(0, 40);
     return {
       steps,
       ctaLabel,
@@ -414,7 +419,8 @@ export const normalizeMotionPlan = (
   scene = {},
   sceneIndex = 0,
   totalScenes = 1,
-  prevVisualizerType = null
+  prevVisualizerType = null,
+  brandHandle
 ) => {
   const rawPlan = scene.motionPlan || {};
   const fallbackSceneType =
@@ -541,6 +547,7 @@ export const normalizeMotionPlan = (
     items,
     problemItems,
     solutionItems,
+    brandHandle,
   });
 
   return {
@@ -591,6 +598,8 @@ const capStoryboardScenes = (scenes, maxScenes = 8) => {
 const normalizeTtsBrandHandle = (rawText) =>
   String(rawText || '')
     .replace(/@?traced\.system/gi, 'traced system')
+    .replace(/@([a-z0-9_]+)\.([a-z0-9_]+)/gi, '$1 $2')
+    .replace(/@([a-z0-9_]+)/gi, '$1')
     .trim();
 
 const normalizeNarrationSpacing = (rawText) =>
@@ -599,7 +608,11 @@ const normalizeNarrationSpacing = (rawText) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) => {
+export const normalizeStoryboardScenes = (
+  rawScenes = [],
+  durationSeconds = 45,
+  brandHandle
+) => {
   const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
   const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
   const count = Math.max(1, capped.length);
@@ -608,7 +621,7 @@ export const normalizeStoryboardScenes = (rawScenes = [], durationSeconds = 45) 
   return capped.map((scene, idx) => {
     const narration = normalizeNarrationSpacing(scene.narration);
     const ttsText = normalizeTtsBrandHandle(scene.ttsText || narration);
-    const motionPlan = normalizeMotionPlan(scene, idx, count, prevVisualizerType);
+    const motionPlan = normalizeMotionPlan(scene, idx, count, prevVisualizerType, brandHandle);
     prevVisualizerType = motionPlan.visualizerType;
     return {
       index: idx + 1,

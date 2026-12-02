@@ -243,7 +243,7 @@ export const renderExplainerReel = async ({
   visualStyle = DEFAULT_VISUAL_STYLE,
   dioramaEnvironment = 'midnight_city',
   worldMap = null,
-  brandHandle = DEFAULT_BRAND_HANDLE,
+  brandHandle = env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
   outputPath,
@@ -258,7 +258,8 @@ export const renderExplainerReel = async ({
     const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES[DEFAULT_VISUAL_STYLE];
     const environment =
       DIORAMA_ENVIRONMENTS[dioramaEnvironment] || DIORAMA_ENVIRONMENTS.midnight_city;
-    const safeBrandHandle = String(brandHandle || '').trim() || DEFAULT_BRAND_HANDLE;
+    const safeBrandHandle =
+      String(brandHandle || '').trim() || env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
 
     const remotionScenes = scenes.map((scene) => ({
       index: scene.index,

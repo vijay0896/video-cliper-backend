@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { env } from '../../config/env.js';
 import {
   AI_REELS_MODES,
   DEFAULT_BRAND_HANDLE,
@@ -34,11 +35,17 @@ const visualStyleKeys = Object.keys(VISUAL_STYLES);
 const VOICE_STYLE_ENUM = z.enum(['founder_explainer', 'energetic', 'storytelling', 'calm']);
 const MODE_ENUM = z.enum([AI_REELS_MODES.TECH_EXPLAINER, AI_REELS_MODES.ISOMETRIC_3D]);
 
+const RESOLVED_DEFAULT_BRAND_HANDLE = () => env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
+
 export const generateScriptSchema = z.object({
   topic: z.string().trim().min(3, 'Topic must be at least 3 characters').max(500),
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   tone: VOICE_STYLE_ENUM.default('founder_explainer'),
+  brandHandle: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).max(40).default(RESOLVED_DEFAULT_BRAND_HANDLE)
+  ),
   geminiApiKey: optionalString,
 });
 
@@ -285,6 +292,10 @@ export const generateStoryboardSchema = z.object({
   mode: MODE_ENUM.default(AI_REELS_MODES.TECH_EXPLAINER),
   visualStyle: z.enum(visualStyleKeys).default(DEFAULT_VISUAL_STYLE),
   dioramaEnvironment: z.preprocess(emptyToUndefined, z.string().trim().default('midnight_city')),
+  brandHandle: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).max(40).default(RESOLVED_DEFAULT_BRAND_HANDLE)
+  ),
   geminiApiKey: optionalString,
 });
 
@@ -303,7 +314,7 @@ export const generateReelSchema = z.object({
   voiceStyle: VOICE_STYLE_ENUM.default('founder_explainer'),
   brandHandle: z.preprocess(
     emptyToUndefined,
-    z.string().trim().min(1).max(40).default(DEFAULT_BRAND_HANDLE)
+    z.string().trim().min(1).max(40).default(RESOLVED_DEFAULT_BRAND_HANDLE)
   ),
   captions: z.boolean().default(true),
   showProgressBar: z.boolean().default(true),

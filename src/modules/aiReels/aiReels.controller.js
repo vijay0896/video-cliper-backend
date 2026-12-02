@@ -1,8 +1,10 @@
+import { env } from '../../config/env.js';
 import { ApiResponse } from '../../core/utils/apiResponse.js';
 import { extractGeminiKey } from '../jobs/jobs.utils.js';
 import { AiReelsService } from './aiReels.service.js';
 import {
   AI_REELS_MODES,
+  DEFAULT_BRAND_HANDLE,
   DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
   VOICE_PRESETS,
@@ -36,6 +38,7 @@ export class AiReelsController {
         },
       ],
       defaultVisualStyle: DEFAULT_VISUAL_STYLE,
+      defaultBrandHandle: env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE,
       voices: VOICE_PRESETS,
       voiceStyles: VOICE_STYLE_OPTIONS,
       styles: Object.entries(VISUAL_STYLES).map(([id, theme]) => ({

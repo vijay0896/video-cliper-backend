@@ -23,5 +23,6 @@ export const env = {
   CORS_ORIGIN: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:5175')
     .split(',')
     .map((o) => o.trim()),
+  AI_REELS_BRAND_HANDLE: (process.env.AI_REELS_BRAND_HANDLE || '@traced.system').trim() || '@traced.system',
 };
 

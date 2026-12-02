@@ -42,11 +42,23 @@ export class AiReelsService {
    * @returns {Promise<{ script: string, durationSeconds: number, language: string, tone: string }>}
    */
   static async generateScript(
-    { topic, durationSeconds = 45, language = 'hinglish', tone = 'founder_explainer' },
+    {
+      topic,
+      durationSeconds = 45,
+      language = 'hinglish',
+      tone = 'founder_explainer',
+      brandHandle = env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE,
+    },
     customApiKey
   ) {
     const { ai } = createAiReelsClients(customApiKey);
-    const prompt = buildScriptWriterPrompt({ topic, durationSeconds, language, tone });
+    const prompt = buildScriptWriterPrompt({
+      topic,
+      durationSeconds,
+      language,
+      tone,
+      brandHandle,
+    });
 
     const scriptText = await executeWithModelFallback(
       ai,
@@ -76,6 +88,7 @@ export class AiReelsService {
       visualStyle = DEFAULT_VISUAL_STYLE,
       dioramaEnvironment = 'midnight_city',
       language = 'hinglish',
+      brandHandle = env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE,
     },
     customApiKey
   ) {
@@ -88,7 +101,7 @@ export class AiReelsService {
           dioramaEnvironment,
           language,
         })
-      : buildStoryboardPrompt({ script, durationSeconds, visualStyle, language });
+      : buildStoryboardPrompt({ script, durationSeconds, visualStyle, language, brandHandle });
 
     const raw = await executeWithModelFallback(
       ai,
@@ -131,7 +144,7 @@ export class AiReelsService {
       };
     }
 
-    const scenes = normalizeStoryboardScenes(rawScenes, durationSeconds);
+    const scenes = normalizeStoryboardScenes(rawScenes, durationSeconds, brandHandle);
     if (scenes.length === 0) {
       throw new AppError('Generated storyboard contained no valid scenes', 502, 'STORYBOARD_EMPTY');
     }
@@ -156,7 +169,8 @@ export class AiReelsService {
     const jobDir = path.join(env.OUTPUT_DIR, `aireel_${jobId}`);
     fs.mkdirSync(jobDir, { recursive: true });
 
-    const brandHandle = String(payload.brandHandle || '').trim() || DEFAULT_BRAND_HANDLE;
+    const brandHandle =
+      String(payload.brandHandle || '').trim() || env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
 
     const job = {
       id: jobId,
@@ -253,7 +267,8 @@ export class AiReelsService {
       captions = true,
       showProgressBar = true,
     } = payload;
-    const brandHandle = String(rawBrandHandle || '').trim() || DEFAULT_BRAND_HANDLE;
+    const brandHandle =
+      String(rawBrandHandle || '').trim() || env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
 
     const tempFilesToClean = [];
     const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
@@ -278,7 +293,7 @@ export class AiReelsService {
           scenes = normalized3D.scenes;
           worldMap = normalized3D.worldMap;
         } else {
-          scenes = normalizeStoryboardScenes(providedScenes, durationSeconds);
+          scenes = normalizeStoryboardScenes(providedScenes, durationSeconds, brandHandle);
         }
       } else {
         this.addLog(
@@ -288,7 +303,7 @@ export class AiReelsService {
             : 'Planning scenes & animated diagrams with Gemini...'
         );
         const planned = await this.createStoryboard(
-          { script, durationSeconds, mode, visualStyle, dioramaEnvironment, language },
+          { script, durationSeconds, mode, visualStyle, dioramaEnvironment, language, brandHandle },
           customApiKey
         );
         scenes = planned.scenes;

@@ -43,6 +43,8 @@ const supportsDevanagariScript = (edgeVoice) => !/^en-IN-/i.test(String(edgeVoic
 const sanitizeTtsText = (rawText) =>
   String(rawText || '')
     .replace(/@?traced\.system/gi, 'traced system')
+    .replace(/@([a-z0-9_]+)\.([a-z0-9_]+)/gi, '$1 $2')
+    .replace(/@([a-z0-9_]+)/gi, '$1')
     .replace(/[<>&]/g, ' ')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')

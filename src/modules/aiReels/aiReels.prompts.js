@@ -1,4 +1,6 @@
+import { env } from '../../config/env.js';
 import {
+  DEFAULT_BRAND_HANDLE,
   DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
   TECH_ICON_NAMES,
@@ -49,12 +51,22 @@ export const resolveTargetSceneCount = (durationSeconds = 45, explicitCount, scr
  * @param {'founder_explainer'|'energetic'|'storytelling'|'calm'} [params.tone='founder_explainer']
  * @returns {string}
  */
+const resolveBrandTokens = (brandHandle) => {
+  const raw = String(brandHandle || '').trim() || env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
+  const withAt = raw.startsWith('@') ? raw : `@${raw}`;
+  const bare = withAt.slice(1);
+  const spoken = bare.replace(/\./g, ' ');
+  return { withAt, bare, upper: withAt.toUpperCase(), spoken };
+};
+
 export const buildScriptWriterPrompt = ({
   topic,
   durationSeconds = 45,
   language = 'hinglish',
   tone = 'founder_explainer',
+  brandHandle,
 }) => {
+  const brand = resolveBrandTokens(brandHandle);
   const approxWords = Math.round(durationSeconds * 2.4);
   const langRule =
     language === 'hinglish'
@@ -75,11 +87,11 @@ export const buildScriptWriterPrompt = ({
 - Beat 1 — Hook (0–6s): Open directly with an interview challenge or jarring real scale number on "${topic}" (e.g., "10,000 req/sec aa gayi toh server kaise bachoge?"). Zero generic intros ("Aaj hum seekhenge...").
 - Beat 2 — Naive Failure with Real Math (6–20s): Show WHY the obvious fix crashes using concrete numbers (e.g., "1 OS thread = megabytes of RAM, 10,000 requests pe RAM full aur server OOM crash!", or "Full table scan = 1,300 ms latency").
 - Beat 3 — Core Mechanism & Domain Edge Case with Real Identifiers (20–55s): Explain 1 to 2 core mechanisms plus 1 realistic domain-specific failure edge case (e.g., "otp:+9198765 -> count: 3, ttl: 60s", "429 Too Many Requests", "Redis INCR + EXPIRE", or "Redis down ho toh Fail-Open vs Fail-Closed"). Always pair technical terms with a crisp 3-5 word everyday analogy. STRICTLY BAN vague filler like "System Burnout", "Digital Diary Tracking", or "Magic Middleware".
-- Beat 4 — 1-Line Takeaway + Specific Curiosity Question (55–70s): Close with a single crisp domain-accurate architectural summary line + ONE sharp topic-specific engineering question or Instagram-native CTA ("Follow @traced.system") to spark comments (NEVER say "SUBSCRIBE", never say "Debunk", and zero motivational fluff like "Keep building" or "FINIS").
+- Beat 4 — 1-Line Takeaway + Specific Curiosity Question (55–70s): Close with a single crisp domain-accurate architectural summary line + ONE sharp topic-specific engineering question or Instagram-native CTA ("Follow ${brand.withAt}") to spark comments (NEVER say "SUBSCRIBE", never say "Debunk", and zero motivational fluff like "Keep building" or "FINIS").
 
 3. COPY PRECISION, RHYTHM & WORD BUDGET:
 - Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — NEVER use the word "Debunk".
-- Keep "traced.system" / "@traced.system" cleanly spaced from surrounding words if mentioned (e.g., "traced.system ko follow karo" for narration captions, while "ttsText" will convert "traced.system" to "traced system" for smooth speech).
+- Keep "${brand.bare}" / "${brand.withAt}" cleanly spaced from surrounding words if mentioned (e.g., "${brand.bare} ko follow karo" for narration captions, while "ttsText" will convert "${brand.bare}" to "${brand.spoken}" for smooth speech).
 - Short 6 to 12 word punchy spoken beats with sharp contrast ("Lekin yahan trap hai...", "Ab dekho magic:", "Result? Latency 13x kam.").
 - Target word count: strictly around ${approxWords} words (~${durationSeconds}s spoken).
 - Delivery tone: ${tone}.
@@ -92,8 +104,9 @@ export const buildScriptWriterPrompt = ({
  * @param {'hinglish'|'hindi'|'english'} language
  * @returns {string}
  */
-const buildParityRule = (language = 'hinglish') =>
-  language === 'english'
+const buildParityRule = (language = 'hinglish', brandHandle) => {
+  const brand = resolveBrandTokens(brandHandle);
+  return language === 'english'
     ? `AUDIO-CAPTION PARITY (CRITICAL):
 Every scene MUST output BOTH "narration" and "ttsText" with the EXACT SAME spoken English sentence word-for-word in the exact same order.`
     : `MIXED-SCRIPT TTS & 1:1 HINGLISH PARITY (NON-NEGOTIABLE):
@@ -113,8 +126,9 @@ Every scene object MUST contain BOTH:
    - Example 3:
      "narration": "24 ghante baad auto-refund timer trigger hote hi Pending paisa wapas aata hai."
      "ttsText": "24 घंटे बाद auto-refund timer trigger होते ही Pending पैसा वापस आता है."
-   - Brand handle pronunciation rule: Keep "traced.system" (with a clean trailing space before the next word, e.g. "traced.system ko") intact in "narration" captions, and convert "traced.system" -> "traced system" inside "ttsText" for natural voiceover pronunciation.
+   - Brand handle pronunciation rule: Keep "${brand.bare}" (with a clean trailing space before the next word, e.g. "${brand.bare} ko") intact in "narration" captions, and convert "${brand.bare}" -> "${brand.spoken}" inside "ttsText" for natural voiceover pronunciation.
    - NEVER translate "narration" into pure English when the audio is Hinglish/Hindi, and NEVER omit words between "narration" and "ttsText"!`;
+};
 
 /**
  * Builds a strict JSON storyboard planner prompt enforcing:
@@ -137,11 +151,13 @@ export const buildStoryboardPrompt = ({
   visualStyle = DEFAULT_VISUAL_STYLE,
   language = 'hinglish',
   sceneCount,
+  brandHandle,
 }) => {
+  const brand = resolveBrandTokens(brandHandle);
   const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES[DEFAULT_VISUAL_STYLE];
   const targetScenes = resolveTargetSceneCount(durationSeconds, sceneCount, script);
   const avgSec = Math.max(5, Math.min(12, Math.round(durationSeconds / targetScenes)));
-  const parityRule = buildParityRule(language);
+  const parityRule = buildParityRule(language, brand.withAt);
 
   return `You are a Principal Product Designer & Systems Engineer directing a Minimalist Dark-Blueprint 9:16 Interactive UI Reel in Remotion (${theme.label} theme).
 Map the input script naturally into ~${targetScenes} clean scenes (typically 4 to 8 scenes matching paragraph/sentence flow, ~${avgSec}s each, without inventing padding slides).
@@ -164,7 +180,7 @@ STRICT SINGLE-TOPIC, LOGICAL METRICS & INSTAGRAM COPY RULE:
 - Stay 100% locked onto the topic of INPUT SCRIPT — zero unrelated scenarios.
 - Use REAL concrete identifiers, numbers, and API/SQL strings ('user_42', 'GET /api/login', '429 BLOCKED', '1,300 ms -> 100 ms', 'SIZE: 30 MB -> 16 MB') inside every UI simulator. NEVER invent vague filler like "System Burnout" or "Digital Diary Tracking".
 - LOGICAL METRICS GUARD: NEVER apply technical server units (such as "ms" latency, "QPS", or "MB") to non-technical metaphors or human feelings (e.g., NEVER label "Boring Lecture" with "ms" or "QPS") — reserve ms, QPS, and MB strictly for real network, storage, or database benchmarks.
-- VERB & CTA GUARD: Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — STRICTLY BAN "Debunk" and "SUBSCRIBE". Always use Instagram-native CTAs ("FOLLOW @TRACED.SYSTEM").
+- VERB & CTA GUARD: Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — STRICTLY BAN "Debunk" and "SUBSCRIBE". Always use Instagram-native CTAs ("FOLLOW ${brand.upper}").
 
 CHOOSE FROM 8 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
 - INTRO / OVERVIEW RULE: For general intro or high-level architecture overview scenes, ALWAYS use "code_inspector" or "live_data_table" (or "interview_dialogue") — NEVER trigger a fake "resource_gauge" overload spike on an intro/overview scene!
@@ -182,8 +198,8 @@ CHOOSE FROM 8 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData
    "visualizerData": { "filename": "redis_otp_guard.json", "lines": ["otp:+9198765 -> { count: 3, limit: 5, ttl: \"60s\" }", "REDIS.INCR(\"otp:+9198765\") -> 6", "IF count > 5 RETURN 429_TOO_MANY_REQUESTS"], "highlightLine": 0, "statusBadge": "429 BLOCKED", "statusTone": "danger" }
 7. "interview_dialogue": Sequential Interviewer vs Candidate pushback chat bubbles.
    "visualizerData": { "interviewerName": "INTERVIEWER", "interviewerText": "10,000 req/sec aayi toh server kaise bachaoge?", "candidateName": "NAIVE FIX", "candidateText": "Har request pe ek naya OS thread spin kar denge!", "verdictBadge": "TRAP! OOM CRASH AT 10K THREADS", "verdictTone": "danger" }
-8. "kinetic_recap": ALWAYS populate "steps" with exactly 3 concise rows ("01", "02", "03") so the vertical frame stays balanced + ONE Instagram-native Save/Follow CTA banner ("FOLLOW @TRACED.SYSTEM" — never "SUBSCRIBE").
-   "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }, { "number": "02", "title": "Redis INCR + EXPIRE", "subtitle": "Atomic counter per key", "badge": "TTL 60s" }, { "number": "03", "title": "Fail-Open Fallback", "subtitle": "Allows traffic on cache drop", "badge": "RESILIENT" }], "ctaLabel": "FOLLOW @TRACED.SYSTEM", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
+8. "kinetic_recap": ALWAYS populate "steps" with exactly 3 concise rows ("01", "02", "03") so the vertical frame stays balanced + ONE Instagram-native Save/Follow CTA banner ("FOLLOW ${brand.upper}" — never "SUBSCRIBE").
+   "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }, { "number": "02", "title": "Redis INCR + EXPIRE", "subtitle": "Atomic counter per key", "badge": "TTL 60s" }, { "number": "03", "title": "Fail-Open Fallback", "subtitle": "Allows traffic on cache drop", "badge": "RESILIENT" }], "ctaLabel": "FOLLOW ${brand.upper}", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
 
 STRICT JSON OUTPUT RULES:
 - Every scene MUST have: "index", "narration", "ttsText", "targetSeconds" (5..12), and "motionPlan":
