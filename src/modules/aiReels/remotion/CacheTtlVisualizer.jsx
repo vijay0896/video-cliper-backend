@@ -15,7 +15,7 @@ import { BlueprintCard, TerminalHeaderBar } from './simulators/SimulatorPrimitiv
  * Beat 2 (35-70%): TTL COUNTDOWN ACTIVE (circular + linear timer draining).
  * Beat 3 (70-100%): TTL EXPIRED · REFRESHING (triggers fresh lookup to Origin node).
  */
-export const CacheTtlVisualizer = ({ data = {}, frame = 0, sceneFrames = 180, theme = {} }) => {
+export const CacheTtlVisualizer = ({ data = {}, frame = 0, sceneFrames = 180, theme = {}, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
 
@@ -104,6 +104,8 @@ export const CacheTtlVisualizer = ({ data = {}, frame = 0, sceneFrames = 180, th
               badge={beats.beatIndex === 0 ? `HIT · ${hitLatency}` : `${currentTtl}s TTL`}
               iconKey={data.iconKey || 'redis'}
               icon="cpu"
+              sceneText={sceneText}
+              theme={theme}
               state={beats.beatIndex === 0 ? 'completed' : 'active'}
             />
           </div>
@@ -115,6 +117,8 @@ export const CacheTtlVisualizer = ({ data = {}, frame = 0, sceneFrames = 180, th
               badge={isRefreshing ? 'REFRESHING' : 'BYPASSED'}
               iconKey={data.refreshIconKey || 'auth-server'}
               icon="database"
+              sceneText={sceneText}
+              theme={theme}
               state={isRefreshing ? 'active' : 'idle'}
             />
           </div>

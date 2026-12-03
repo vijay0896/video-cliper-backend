@@ -255,6 +255,7 @@ const normalizeVisualizerData = ({
             subtitle: String(r?.subtitle || '').trim().slice(0, 96),
             status: normalizeTone(r?.status, 'danger'),
             badge: String(r?.badge || pillTag).trim().slice(0, 32),
+            ...(r?.iconKey ? { iconKey: String(r.iconKey).trim().slice(0, 40) } : {}),
           }))
         : items.slice(0, 2).map((it) => ({
             title: it.title,
@@ -272,6 +273,7 @@ const normalizeVisualizerData = ({
       highlightDots,
       totalDots,
       gridLabel: String(data.gridLabel || `${highlightDots} / ${totalDots} ACTIVE CAPACITY`).trim().slice(0, 80),
+      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
       ...(data.statusBadge ? { statusBadge: String(data.statusBadge).trim().slice(0, 48) } : {}),
       ...(data.peakBadge ? { peakBadge: String(data.peakBadge).trim().slice(0, 48) } : {}),
       ...(data.streamBadge ? { streamBadge: String(data.streamBadge).trim().slice(0, 32) } : {}),
@@ -295,6 +297,7 @@ const normalizeVisualizerData = ({
       ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
       ...(data.clientIconKey ? { clientIconKey: String(data.clientIconKey).trim().slice(0, 40) } : {}),
       ...(data.fixBadge ? { fixBadge: String(data.fixBadge).trim().slice(0, 48) } : {}),
+      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
       ...(data.statusBadge ? { statusBadge: String(data.statusBadge).trim().slice(0, 48) } : {}),
       ...(data.statusTone ? { statusTone: normalizeTone(data.statusTone, 'ok') } : {}),
       recovers: data.recovers !== false,
@@ -330,6 +333,7 @@ const normalizeVisualizerData = ({
       rows,
       metricBefore: String(data.metricBefore || '').trim().slice(0, 40),
       metricAfter: String(data.metricAfter || '').trim().slice(0, 40),
+      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
     };
   }
 
@@ -363,12 +367,14 @@ const normalizeVisualizerData = ({
       ...(data.beforeDisplay || prob.badge
         ? { beforeDisplay: String(data.beforeDisplay || prob.badge).trim().slice(0, 28) }
         : {}),
+      ...(data.beforeIconKey ? { beforeIconKey: String(data.beforeIconKey).trim().slice(0, 40) } : {}),
       afterLabel: String(data.afterLabel || sol.title || 'Optimized').trim().slice(0, 40),
       afterValue,
       ...(data.afterUnit ? { afterUnit: String(data.afterUnit).trim().slice(0, 24) } : {}),
       ...(data.afterDisplay || sol.badge
         ? { afterDisplay: String(data.afterDisplay || sol.badge).trim().slice(0, 28) }
         : {}),
+      ...(data.afterIconKey ? { afterIconKey: String(data.afterIconKey).trim().slice(0, 40) } : {}),
       multiplierBadge: String(data.multiplierBadge || connectorLabel || '~10x BETTER').trim().slice(0, 32),
     };
   }
@@ -392,6 +398,7 @@ const normalizeVisualizerData = ({
             title: String(s?.title || '').trim().replace(/^\d+[\.)]\s*/, '').slice(0, 72),
             subtitle: String(s?.subtitle || '').trim().slice(0, 100),
             badge: String(s?.badge || 'KEY').trim().slice(0, 32),
+            ...(s?.iconKey ? { iconKey: String(s.iconKey).trim().slice(0, 40) } : {}),
           }))
         : items.slice(0, 3).map((it, idx) => ({
             number: String(idx + 1).padStart(2, '0'),

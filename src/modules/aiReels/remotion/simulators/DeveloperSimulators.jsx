@@ -1,5 +1,6 @@
 import React from 'react';
 import { interpolate, spring, useVideoConfig } from 'remotion';
+import { SystemAssetBadge } from '../SystemNodeCard.jsx';
 import { FONT_MONO, FONT_SANS, getSceneBeats, resolveTonePalette } from './simulatorUtils.js';
 import { BlueprintCard, TerminalHeaderBar } from './SimulatorPrimitives.jsx';
 
@@ -28,7 +29,7 @@ const renderHighlightedLine = (line, isHighlighted, theme) => {
 /**
  * Simulator 6: Dark Terminal / JSON / SQL Code Inspector with line-by-line typing & execution badge (`code_inspector`)
  */
-export const CodeInspectorSimulator = ({ data, frame, sceneFrames, theme }) => {
+export const CodeInspectorSimulator = ({ data, frame, sceneFrames, theme, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
   const orange = theme.accentPrimary || '#F97316';
@@ -70,6 +71,19 @@ export const CodeInspectorSimulator = ({ data, frame, sceneFrames, theme }) => {
           gap: 10,
         }}
       >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+          <SystemAssetBadge
+            iconKey={data.iconKey}
+            label={`${data.filename || ''} ${lines.join(' ')}`}
+            sceneText={sceneText}
+            isActive={beats.beatIndex >= 1}
+            isLight={Boolean(theme.isLight)}
+            size={40}
+          />
+          <span style={{ fontFamily: FONT_MONO, fontSize: 17, fontWeight: 700, color: theme.textMuted || '#94A3B8' }}>
+            RUNTIME INSPECTOR · {data.filename || 'handler.ts'}
+          </span>
+        </div>
         {lines.map((line, idx) => {
           const appearFrame = Math.round((idx / Math.max(1, lines.length)) * revealWindow);
           const lineSpring = spring({
@@ -296,7 +310,7 @@ export const InterviewDialogueSimulator = ({ data, frame, sceneFrames, theme }) 
 /**
  * Simulator 8: Kinetic Numbered Interview Takeaway Checklist + Save/Comment CTA (`kinetic_recap`)
  */
-export const KineticRecapSimulator = ({ data, frame, sceneFrames, theme }) => {
+export const KineticRecapSimulator = ({ data, frame, sceneFrames, theme, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
   const orange = theme.accentPrimary || '#F97316';
@@ -357,6 +371,15 @@ export const KineticRecapSimulator = ({ data, frame, sceneFrames, theme }) => {
             >
               {String(step.number || idx + 1).padStart(2, '0')}
             </div>
+
+            <SystemAssetBadge
+              iconKey={step.iconKey}
+              label={`${step.title || ''} ${step.subtitle || ''}`}
+              sceneText={sceneText}
+              isCompleted
+              isLight={Boolean(theme.isLight)}
+              size={48}
+            />
 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: FONT_SANS, fontSize: 31, fontWeight: 800, color: theme.textPrimary, lineHeight: 1.2 }}>

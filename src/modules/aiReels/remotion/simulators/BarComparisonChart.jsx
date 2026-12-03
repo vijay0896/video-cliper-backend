@@ -1,5 +1,6 @@
 import React from 'react';
 import { spring, useVideoConfig } from 'remotion';
+import { SystemAssetBadge } from '../SystemNodeCard.jsx';
 import { FONT_MONO, FONT_SANS, getSceneBeats, resolveTonePalette } from './simulatorUtils.js';
 import { BlueprintCard, TerminalHeaderBar } from './SimulatorPrimitives.jsx';
 
@@ -37,7 +38,7 @@ const formatBarReadout = (explicitDisplay, value, unit) => {
  * Simulator 3: Animated Before-vs-After Bar Comparison with dynamic `metricTitle`,
  * explicit `beforeUnit`/`afterUnit`, and spring-pop multiplier callout (`bar_comparison`).
  */
-export const BarComparisonChart = ({ data = {}, frame = 0, sceneFrames = 180, theme = {} }) => {
+export const BarComparisonChart = ({ data = {}, frame = 0, sceneFrames = 180, theme = {}, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
 
@@ -179,21 +180,40 @@ export const BarComparisonChart = ({ data = {}, frame = 0, sceneFrames = 180, th
 
         {/* Column Footer Labels */}
         <div style={{ display: 'flex', justifyContent: 'space-around', gap: 48, padding: '0 36px' }}>
-          <div style={{ textAlign: 'center', width: 250 }}>
-            <div style={{ fontFamily: FONT_MONO, fontSize: 18, color: redPalette.color, fontWeight: 800 }}>
-              BEFORE
-            </div>
-            <div style={{ fontFamily: FONT_SANS, fontSize: 28, fontWeight: 800, color: theme.textPrimary, marginTop: 4 }}>
-              {data.beforeLabel || 'Naive Approach'}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, width: 270 }}>
+            <SystemAssetBadge
+              iconKey={data.beforeIconKey}
+              label={data.beforeLabel || 'Before'}
+              sceneText={sceneText}
+              isLight={Boolean(theme.isLight)}
+              size={44}
+            />
+            <div style={{ textAlign: 'left', minWidth: 0 }}>
+              <div style={{ fontFamily: FONT_MONO, fontSize: 18, color: redPalette.color, fontWeight: 800 }}>
+                BEFORE
+              </div>
+              <div style={{ fontFamily: FONT_SANS, fontSize: 26, fontWeight: 800, color: theme.textPrimary, marginTop: 2 }}>
+                {data.beforeLabel || 'Naive Approach'}
+              </div>
             </div>
           </div>
 
-          <div style={{ textAlign: 'center', width: 250 }}>
-            <div style={{ fontFamily: FONT_MONO, fontSize: 18, color: greenPalette.color, fontWeight: 800 }}>
-              AFTER
-            </div>
-            <div style={{ fontFamily: FONT_SANS, fontSize: 28, fontWeight: 800, color: theme.textPrimary, marginTop: 4 }}>
-              {data.afterLabel || 'Optimized Path'}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, width: 270 }}>
+            <SystemAssetBadge
+              iconKey={data.afterIconKey}
+              label={data.afterLabel || 'After'}
+              sceneText={sceneText}
+              isCompleted
+              isLight={Boolean(theme.isLight)}
+              size={44}
+            />
+            <div style={{ textAlign: 'left', minWidth: 0 }}>
+              <div style={{ fontFamily: FONT_MONO, fontSize: 18, color: greenPalette.color, fontWeight: 800 }}>
+                AFTER
+              </div>
+              <div style={{ fontFamily: FONT_SANS, fontSize: 26, fontWeight: 800, color: theme.textPrimary, marginTop: 2 }}>
+                {data.afterLabel || 'Optimized Path'}
+              </div>
             </div>
           </div>
         </div>

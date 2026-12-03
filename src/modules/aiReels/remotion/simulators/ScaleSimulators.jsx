@@ -1,5 +1,6 @@
 import React from 'react';
 import { Easing, interpolate, spring, useVideoConfig } from 'remotion';
+import { SystemAssetBadge } from '../SystemNodeCard.jsx';
 import {
   FONT_MONO,
   FONT_SANS,
@@ -17,7 +18,7 @@ export { ServerConnectionVisualizer as ResourceGaugeSimulator } from '../ServerC
 /**
  * Simulator 1: Rolling Numeric Counter + Scaled Dot-Matrix Grid + Real Impact Rows (`stat_counter`)
  */
-export const StatCounterSimulator = ({ data, frame, sceneFrames, theme }) => {
+export const StatCounterSimulator = ({ data, frame, sceneFrames, theme, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
   const orange = theme.accentPrimary || '#F97316';
@@ -67,34 +68,44 @@ export const StatCounterSimulator = ({ data, frame, sceneFrames, theme }) => {
         />
 
         <div style={{ padding: '28px 30px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 64,
-                fontWeight: 900,
-                lineHeight: 1.05,
-                letterSpacing: '-0.02em',
-                color: orange,
-              }}
-            >
-              {data.valuePrefix || ''}
-              {formatCounterNumber(liveValue)}
-            </div>
-            {data.valueSuffix && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div
                 style={{
                   fontFamily: FONT_MONO,
-                  fontSize: 22,
-                  fontWeight: 800,
-                  letterSpacing: '0.1em',
-                  color: theme.textPrimary || '#F8FAFC',
-                  textTransform: 'uppercase',
+                  fontSize: 64,
+                  fontWeight: 900,
+                  lineHeight: 1.05,
+                  letterSpacing: '-0.02em',
+                  color: orange,
                 }}
               >
-                {data.valueSuffix}
+                {data.valuePrefix || ''}
+                {formatCounterNumber(liveValue)}
               </div>
-            )}
+              {data.valueSuffix && (
+                <div
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 22,
+                    fontWeight: 800,
+                    letterSpacing: '0.1em',
+                    color: theme.textPrimary || '#F8FAFC',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {data.valueSuffix}
+                </div>
+              )}
+            </div>
+            <SystemAssetBadge
+              iconKey={data.iconKey}
+              label={`${data.matrixTitle || ''} ${data.valueSuffix || ''}`}
+              sceneText={sceneText}
+              isActive={beats.beatIndex >= 1}
+              isLight={Boolean(theme.isLight)}
+              size={60}
+            />
           </div>
 
           {/* 16x10 Dot Matrix Scale Visualizer */}
@@ -174,22 +185,33 @@ export const StatCounterSimulator = ({ data, frame, sceneFrames, theme }) => {
                   transform: `translateY(${interpolate(rowEnter, [0, 1], [16, 0])}px)`,
                 }}
               >
-                <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontFamily: FONT_SANS,
-                      fontSize: 29,
-                      fontWeight: 800,
-                      color: theme.textPrimary,
-                    }}
-                  >
-                    {row.title}
-                  </div>
-                  {row.subtitle && (
-                    <div style={{ fontSize: 22, color: theme.textMuted, marginTop: 4 }}>
-                      {row.subtitle}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+                  <SystemAssetBadge
+                    iconKey={row.iconKey}
+                    label={`${row.title} ${row.subtitle || ''}`}
+                    sceneText={sceneText}
+                    isActive={row.status === 'warn' || row.status === 'danger'}
+                    isCompleted={row.status === 'ok'}
+                    isLight={Boolean(theme.isLight)}
+                    size={44}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontFamily: FONT_SANS,
+                        fontSize: 29,
+                        fontWeight: 800,
+                        color: theme.textPrimary,
+                      }}
+                    >
+                      {row.title}
                     </div>
-                  )}
+                    {row.subtitle && (
+                      <div style={{ fontSize: 22, color: theme.textMuted, marginTop: 4 }}>
+                        {row.subtitle}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 {row.badge && (
                   <span

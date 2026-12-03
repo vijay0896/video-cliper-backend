@@ -1,5 +1,6 @@
 import React from 'react';
 import { interpolate, spring, useVideoConfig } from 'remotion';
+import { SystemAssetBadge } from '../SystemNodeCard.jsx';
 import { FONT_MONO, FONT_SANS, getSceneBeats, resolveTonePalette } from './simulatorUtils.js';
 import { BlueprintCard, TerminalHeaderBar } from './SimulatorPrimitives.jsx';
 
@@ -7,7 +8,7 @@ import { BlueprintCard, TerminalHeaderBar } from './SimulatorPrimitives.jsx';
  * Simulator 4: Monospace SQL / Spreadsheet Table with dynamic cell highlights,
  * animated strikethroughs, reference tags, and before->after metric transition (`live_data_table`)
  */
-export const LiveDataTableSimulator = ({ data, frame, sceneFrames, theme }) => {
+export const LiveDataTableSimulator = ({ data, frame, sceneFrames, theme, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
   const orange = theme.accentPrimary || '#F97316';
@@ -48,6 +49,31 @@ export const LiveDataTableSimulator = ({ data, frame, sceneFrames, theme }) => {
       />
 
       <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* Matched System Architecture Badge Strip */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            padding: '10px 14px',
+            borderRadius: 12,
+            backgroundColor: isLight ? '#F8FAFC' : 'rgba(255,255,255,0.03)',
+            border: `1px solid ${theme.cardBorder || 'rgba(255,255,255,0.1)'}`,
+          }}
+        >
+          <SystemAssetBadge
+            iconKey={data.iconKey}
+            label={`${data.tableTitle || ''} ${columns.join(' ')}`}
+            sceneText={sceneText}
+            isActive={beats.beatIndex >= 1}
+            isLight={isLight}
+            size={42}
+          />
+          <div style={{ fontFamily: FONT_MONO, fontSize: 18, fontWeight: 700, color: theme.textPrimary }}>
+            {data.tableTitle || 'LIVE DATA STORE'} · {rows.length} ACTIVE RECORDS
+          </div>
+        </div>
+
         {/* Column Header Row */}
         <div
           style={{

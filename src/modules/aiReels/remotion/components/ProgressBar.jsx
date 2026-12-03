@@ -1,6 +1,10 @@
 import React from 'react';
 import { interpolate } from 'remotion';
 
+/**
+ * Minimal bottom safe-zone progress indicator (`STEP 02 / 08` + smooth `#F97316` fill)
+ * positioned at `bottom: 215px` (`zIndex: 40`), clear of Instagram's bottom UI.
+ */
 export const ProgressBar = ({
   totalScenes,
   activeSceneIndex,
@@ -11,71 +15,65 @@ export const ProgressBar = ({
   const safeTotal = Math.max(1, totalScenes);
   const isLight = Boolean(theme.isLight);
   const trackBg = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+  const pillBg = isLight ? 'rgba(255, 255, 255, 0.86)' : 'rgba(15, 23, 42, 0.78)';
+  const pillBorder = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
 
-  const pct = interpolate(localFrame, [0, Math.max(1, sceneFrames)], [0, 100], {
+  const sceneFrac = interpolate(localFrame, [0, Math.max(1, sceneFrames)], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
+  const totalPct = Math.max(2, Math.min(100, ((activeSceneIndex + sceneFrac) / safeTotal) * 100));
 
   return (
     <div
       style={{
         position: 'absolute',
-        top: 50,
+        bottom: 215,
         left: 60,
         right: 60,
         display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-        zIndex: 30,
+        alignItems: 'center',
+        gap: 16,
+        padding: '10px 18px',
+        borderRadius: 999,
+        backgroundColor: pillBg,
+        border: `1px solid ${pillBorder}`,
+        backdropFilter: 'blur(8px)',
+        pointerEvents: 'none',
+        zIndex: 40,
       }}
     >
-      <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-        {Array.from({ length: safeTotal }).map((_, idx) => {
-          const fillWidth =
-            idx < activeSceneIndex ? 100 : idx === activeSceneIndex ? pct : 0;
-
-          return (
-            <div
-              key={idx}
-              style={{
-                flex: 1,
-                height: 7,
-                borderRadius: 999,
-                backgroundColor: trackBg,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${fillWidth}%`,
-                  height: '100%',
-                  borderRadius: 999,
-                  background: `linear-gradient(90deg, ${theme.accentPrimary}, ${theme.accentSecondary})`,
-                }}
-              />
-            </div>
-          );
-        })}
-      </div>
+      <span
+        style={{
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          fontSize: 18,
+          fontWeight: 800,
+          letterSpacing: '0.1em',
+          color: '#F97316',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        STEP {String(activeSceneIndex + 1).padStart(2, '0')} / {String(safeTotal).padStart(2, '0')}
+      </span>
 
       <div
         style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-          fontSize: 20,
-          letterSpacing: '0.12em',
-          color: theme.textMuted,
-          textTransform: 'uppercase',
-          fontWeight: isLight ? 600 : 500,
+          flex: 1,
+          height: 7,
+          borderRadius: 999,
+          backgroundColor: trackBg,
+          overflow: 'hidden',
         }}
       >
-        <span style={{ color: theme.accentPrimary, fontWeight: 700 }}>
-          {String(activeSceneIndex + 1).padStart(2, '0')} /{' '}
-          {String(safeTotal).padStart(2, '0')}
-        </span>
+        <div
+          style={{
+            width: `${totalPct}%`,
+            height: '100%',
+            borderRadius: 999,
+            backgroundColor: '#F97316',
+            boxShadow: '0 0 12px rgba(249, 115, 22, 0.55)',
+          }}
+        />
       </div>
     </div>
   );

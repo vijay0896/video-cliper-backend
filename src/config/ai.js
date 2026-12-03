@@ -17,7 +17,6 @@ export const AI_CONFIG = {
         'gemini-4-argon',           // 🚀 Tier 2: Fast reasoning fallback
         'gemini-4-neon',            // 🧠 Tier 3: Frontier intelligence fallback
         'gemini-3.1-flash-lite',    // 🛡️ Tier 4: Stable legacy fallback
-        'gemini-2.5-flash',         // 🛡️ Tier 5: High-availability fallback
       ].filter(Boolean)
     ),
   ],

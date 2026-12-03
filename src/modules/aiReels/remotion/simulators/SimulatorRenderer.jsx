@@ -99,7 +99,7 @@ const deriveLegacySimulatorProps = (motionPlan = {}) => {
 /**
  * Uniform dispatcher rendering the scene's 3-beat interactive UI Simulator.
  */
-export const SimulatorRenderer = ({ motionPlan, frame, sceneFrames, theme }) => {
+export const SimulatorRenderer = ({ motionPlan, frame, sceneFrames, theme, sceneText = '' }) => {
   const explicitType = motionPlan?.visualizerType;
   const hasExplicit = explicitType && SIMULATOR_MAP[explicitType] && motionPlan?.visualizerData;
 
@@ -108,6 +108,7 @@ export const SimulatorRenderer = ({ motionPlan, frame, sceneFrames, theme }) => 
     : deriveLegacySimulatorProps(motionPlan);
 
   const Component = SIMULATOR_MAP[resolved.visualizerType] || CodeInspectorSimulator;
+  const fullSceneText = [motionPlan?.headline, motionPlan?.takeaway, sceneText].filter(Boolean).join(' ');
 
   return (
     <Component
@@ -115,6 +116,7 @@ export const SimulatorRenderer = ({ motionPlan, frame, sceneFrames, theme }) => 
       frame={frame}
       sceneFrames={sceneFrames}
       theme={theme}
+      sceneText={fullSceneText}
     />
   );
 };

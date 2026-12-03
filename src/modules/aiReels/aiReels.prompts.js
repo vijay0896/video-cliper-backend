@@ -68,9 +68,31 @@ export const buildScriptWriterPrompt = ({
   durationSeconds = 45,
   language = 'hinglish',
   tone = 'founder_explainer',
+  mode = 'tech_explainer',
+  animationStyle = '',
   brandHandle,
 }) => {
   const brand = resolveBrandTokens(brandHandle);
+  if (mode === 'code_challenge' || animationStyle === 'code_challenge') {
+    const challengeLangRule =
+      language === 'english'
+        ? 'Write in crisp, punchy conversational English.'
+        : language === 'hindi'
+          ? 'Write in punchy spoken Hindi + English code terms.'
+          : 'Write 100% in punchy, natural urban Roman Hinglish (Hindi grammar + English coding terms).';
+
+    return `You are a Staff Engineer creating a viral 15–20 second 9:16 Coding Output Challenge Reel on: "${topic}".
+
+RULES:
+- Total length: strictly 35 to 48 words (~15–20 seconds spoken).
+- Beat 1 (Hook, 0–2s): Open with a bold challenge hook (e.g., "95% developers yahan fail ho jaate hain!").
+- Beat 2 (Code Read, 2–8s): Briefly walk through the tricky 2–4 line code snippet in "${topic}" without giving away the answer.
+- Beat 3 (Options & Suspense, 8–18s): Ask "Option A, B, C ya D — output kya hoga? Paanch second hain, comment mein apna answer daalo!"
+- Delivery tone: ${tone}.
+- ${challengeLangRule}
+- Output ONLY the clean spoken script text (NO code blocks, NO "[Scene 1]", NO emojis, NO hashtags).`;
+  }
+
   const approxWords = Math.round(durationSeconds * 2.4);
   const langRule =
     language === 'hinglish'
@@ -101,6 +123,68 @@ export const buildScriptWriterPrompt = ({
 - Delivery tone: ${tone}.
 - ${langRule}
 - Output ONLY the clean spoken script text (NO "[Scene 1]", NO markdown headings, NO stage directions, NO emojis).`;
+};
+
+/**
+ * Builds a structured Coding Quiz / Output Challenge storyboard JSON for `code_challenge` mode.
+ */
+export const buildCodeChallengeStoryboardPrompt = ({
+  script,
+  durationSeconds = 18,
+  language = 'hinglish',
+  brandHandle,
+}) => {
+  const parityRule = buildParityRule(language, brandHandle);
+  return `You are a Staff Engineer & Viral Content Director building a 9:16 Coding Output Challenge Reel (${durationSeconds}s).
+
+SCRIPT:
+"""
+${script}
+"""
+
+${parityRule}
+
+OUTPUT STRICT JSON ONLY (no markdown fences):
+{
+  "title": "Short Quiz Title",
+  "hookText": "95% of you will fail here",
+  "codeChallenge": {
+    "hookText": "95% of you will fail here",
+    "language": "javascript",
+    "codeLines": [
+      "console.log(1 + '2' + 3);",
+      "console.log(1 + 2 + '3');"
+    ],
+    "options": [
+      "A. 123 and 33",
+      "B. 6 and 6",
+      "C. 123 and 123",
+      "D. SyntaxError"
+    ],
+    "correctOption": "A",
+    "revealAnswer": false
+  },
+  "scenes": [
+    {
+      "index": 1,
+      "narration": "First spoken beat matching script...",
+      "ttsText": "Mixed-script Devanagari + English TTS matching narration word-for-word...",
+      "targetSeconds": 6,
+      "motionPlan": {
+        "sceneType": "hook_card",
+        "pillTag": "QUIZ",
+        "headline": "95% of you will fail here",
+        "items": [{ "title": "Output Challenge", "subtitle": "Trace the snippet", "badge": "QUIZ", "accent": "amber", "icon": "code" }]
+      }
+    }
+  ]
+}
+
+CRITICAL RULES:
+- Split the script cleanly into 3–4 short spoken scenes (totalling ~${Math.min(24, Math.max(15, durationSeconds))}s).
+- "codeChallenge.codeLines": 2 to 6 crisp, realistic lines of code (max 34 chars per line so it fits a 48px monospace editor card cleanly).
+- "codeChallenge.options": ALWAYS exactly 4 options prefixed with "A. ", "B. ", "C. ", "D. ".
+- "codeChallenge.revealAnswer": ALWAYS false by default so viewers comment their answer.`;
 };
 
 /**
@@ -193,9 +277,9 @@ CHOOSE FROM 10 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerDat
   * Whenever explaining multi-step request routing (Root -> TLD -> Auth, Client -> Gateway -> Cache -> DB, UPI Switch hops), YOU MUST use "architecture_flow".
   * Whenever explaining caching, TTL countdown, or session/record expiry, YOU MUST use "cache_ttl".
   * Restrict "bar_comparison" STRICTLY to genuine numeric speed, size, or load comparisons (e.g., "10 min" vs "30 sec", "800ms" vs "50ms", "17K/s" vs "1.3K/s") — NEVER use "bar_comparison" for domain-vs-IP text or connection handshakes!
-- ICON SELECTION ("iconKey" — REQUIRED ON EVERY DIAGRAM NODE):
+- ICON SELECTION ("iconKey" — REQUIRED ON EVERY NODE, CARD & COMPARISON ITEM):
   * Choose exact matching SVG slugs from SYSTEM_ASSETS: ${JSON.stringify(SYSTEM_ASSET_KEYS)}
-  * Match "iconKey" directly to the spoken script (e.g. "browser", "dns-server", "root-server", "tld-server", "auth-server", "redis", "kafka", "postgres", "load-balancer", "api-gateway", "rate-limiter", "cache-memory").
+  * Match "iconKey" directly to the spoken script's exact terminology on EVERY "architecture_flow" node, "cache_ttl" ("iconKey" & "refreshIconKey"), "resource_gauge" ("iconKey" & "clientIconKey"), "stat_counter" ("iconKey" & "impactRows[].iconKey"), "live_data_table" ("iconKey"), "code_inspector" ("iconKey"), "bar_comparison" ("beforeIconKey" & "afterIconKey"), "kinetic_recap" ("steps[].iconKey"), and "items[].iconKey" (e.g. "browser", "dns-server", "root-server", "tld-server", "auth-server", "redis", "kafka", "postgres", "load-balancer", "api-gateway", "rate-limiter", "cache-memory").
 1. "architecture_flow": Multi-hop animated pipeline graph (4-5 connected nodes in serpentine flow, glowing orange active hop -> emerald visited trail & return IP badge).
    "visualizerData": { "flowTitle": "DNS RESOLUTION FLOW", "nodes": [{ "id": "browser", "label": "Browser", "subtitle": "google.com?", "iconKey": "browser", "badge": "QUERY" }, { "id": "resolver", "label": "DNS Resolver", "subtitle": "ISP Recursive", "iconKey": "dns-server", "badge": "LOOKUP" }, { "id": "root", "label": "Root (.)", "subtitle": ".com Referral", "iconKey": "root-server", "badge": "REFERRAL" }, { "id": "tld", "label": "TLD (.com)", "subtitle": "NS Lookup", "iconKey": "tld-server", "badge": "TLD" }, { "id": "auth", "label": "Auth (google.com)", "subtitle": "Final IP Record", "iconKey": "auth-server", "badge": "142.250.190.46" }], "responseBadge": "142.250.190.46" }
 2. "cache_ttl": Live Key-Value Cache card with animated circular + linear TTL countdown (HIT -> DECAY -> EXPIRED/REFRESH).

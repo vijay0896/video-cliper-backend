@@ -33,15 +33,30 @@ const optionalString = z.preprocess(
 const visualStyleKeys = Object.keys(VISUAL_STYLES);
 
 const VOICE_STYLE_ENUM = z.enum(['founder_explainer', 'energetic', 'storytelling', 'calm']);
-const MODE_ENUM = z.enum([AI_REELS_MODES.TECH_EXPLAINER, AI_REELS_MODES.ISOMETRIC_3D]);
+const MODE_ENUM = z.enum([
+  AI_REELS_MODES.TECH_EXPLAINER,
+  AI_REELS_MODES.ISOMETRIC_3D,
+  AI_REELS_MODES.CODE_CHALLENGE,
+]);
+
+export const codeChallengeSchema = z.object({
+  hookText: z.string().trim().min(1).max(120).default('95% of you will fail here'),
+  language: z.string().trim().max(24).default('javascript'),
+  codeLines: z.array(z.string().max(120)).min(1).max(10),
+  options: z.array(z.string().trim().min(1).max(80)).min(2).max(4),
+  correctOption: z.string().trim().max(16).optional().default('A'),
+  revealAnswer: z.boolean().optional().default(false),
+});
 
 const RESOLVED_DEFAULT_BRAND_HANDLE = () => env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE;
 
 export const generateScriptSchema = z.object({
   topic: z.string().trim().min(3, 'Topic must be at least 3 characters').max(500),
-  durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
+  durationSeconds: z.coerce.number().int().min(15).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   tone: VOICE_STYLE_ENUM.default('founder_explainer'),
+  mode: MODE_ENUM.optional().default(AI_REELS_MODES.TECH_EXPLAINER),
+  animationStyle: MODE_ENUM.optional(),
   brandHandle: z.preprocess(
     emptyToUndefined,
     z.string().trim().min(1).max(40).default(RESOLVED_DEFAULT_BRAND_HANDLE)
@@ -65,6 +80,7 @@ const impactRowSchema = z.object({
   subtitle: z.string().trim().max(96).optional().default(''),
   status: z.enum(['ok', 'danger', 'warn', 'info']).optional().default('danger'),
   badge: z.string().trim().max(32).optional().default(''),
+  iconKey: z.string().trim().max(40).optional(),
 });
 
 const tableRowSchema = z.object({
@@ -79,6 +95,7 @@ const recapStepSchema = z.object({
   title: z.string().trim().max(72),
   subtitle: z.string().trim().max(100).optional().default(''),
   badge: z.string().trim().max(32).optional().default(''),
+  iconKey: z.string().trim().max(40).optional(),
 });
 
 const flowNodeSchema = z.object({
@@ -149,10 +166,12 @@ const visualizerDataSchema = z
     beforeValue: z.coerce.number().min(0).optional(),
     beforeUnit: z.string().max(24).optional(),
     beforeDisplay: z.string().max(28).optional(),
+    beforeIconKey: z.string().max(40).optional(),
     afterLabel: z.string().max(40).optional(),
     afterValue: z.coerce.number().min(0).optional(),
     afterUnit: z.string().max(24).optional(),
     afterDisplay: z.string().max(28).optional(),
+    afterIconKey: z.string().max(40).optional(),
     multiplierBadge: z.string().max(32).optional(),
 
     // code_inspector
@@ -323,9 +342,10 @@ export const sceneSchema = z.object({
 
 export const generateStoryboardSchema = z.object({
   script: z.string().trim().min(15, 'Script must be at least 15 characters').max(15000),
-  durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
+  durationSeconds: z.coerce.number().int().min(15).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   mode: MODE_ENUM.default(AI_REELS_MODES.TECH_EXPLAINER),
+  animationStyle: MODE_ENUM.optional(),
   visualStyle: z.enum(visualStyleKeys).default(DEFAULT_VISUAL_STYLE),
   dioramaEnvironment: z.preprocess(emptyToUndefined, z.string().trim().default('midnight_city')),
   brandHandle: z.preprocess(
@@ -341,9 +361,11 @@ export const generateReelSchema = z.object({
   hookText: optionalString,
   scenes: z.array(sceneSchema).min(1).max(16).optional(),
   worldMap: worldMapSchema.optional(),
-  durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
+  codeChallenge: codeChallengeSchema.optional(),
+  durationSeconds: z.coerce.number().int().min(15).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),
   mode: MODE_ENUM.default(AI_REELS_MODES.TECH_EXPLAINER),
+  animationStyle: MODE_ENUM.optional(),
   visualStyle: z.enum(visualStyleKeys).default(DEFAULT_VISUAL_STYLE),
   dioramaEnvironment: z.preprocess(emptyToUndefined, z.string().trim().default('midnight_city')),
   voiceName: z.string().trim().default('Charon'),

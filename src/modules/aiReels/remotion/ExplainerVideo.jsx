@@ -10,17 +10,25 @@ import {
 } from 'remotion';
 import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
 import { BrandWatermark } from './BrandWatermark.jsx';
+import { CodeChallengeReel } from './CodeChallengeReel.jsx';
+import { SystemAssetBadge } from './SystemNodeCard.jsx';
 import { ProgressBar } from './components/ProgressBar.jsx';
 import { WordCaptions } from './components/WordCaptions.jsx';
 import { SimulatorRenderer } from './simulators/SimulatorRenderer.jsx';
 import { getCardStaggerFrame, getSceneDurationFrames } from './stagger.js';
 
-const SceneStage = ({ motionPlan, localFrame, sceneFrames, theme }) => (
+const formatStepBadge = (label, fallbackIndex) => {
+  const raw = String(label || `STEP ${fallbackIndex + 1}`).trim();
+  return raw.replace(/\b(0*1)\s+STEPS\b/gi, '$1 STEP');
+};
+
+const SceneStage = ({ motionPlan, localFrame, sceneFrames, theme, sceneText }) => (
   <SimulatorRenderer
     motionPlan={motionPlan}
     frame={localFrame}
     sceneFrames={sceneFrames}
     theme={theme}
+    sceneText={sceneText}
   />
 );
 
@@ -49,12 +57,22 @@ const SceneFrame = ({
   const stageEnter = spring({
     frame: localFrame,
     fps,
-    config: { damping: 16, stiffness: 120 },
+    config: { damping: 14, stiffness: 150 },
   });
-  const camBreathe = interpolate(localFrame, [0, Math.max(30, sceneFrames)], [1.0, 1.055], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  // 0-3s hook burst on Scene 1 (0.92 -> 1.04 within first 15 frames) + 1.8s camera breathing (1.0 -> 1.05)
+  const isHookScene = sceneIndex === 0;
+  const hookBurstScale = isHookScene
+    ? interpolate(localFrame, [0, 15, 45], [0.92, 1.04, 1.0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    : 0.96 + stageEnter * 0.04;
+  const hookMetricBadge =
+    plan.visualizerData?.statusBadge ||
+    plan.visualizerData?.multiplierBadge ||
+    plan.items?.[0]?.badge ||
+    '0.04s TRACE';
+  const camBreathe = 1.025 + 0.025 * Math.sin((localFrame / 27) * Math.PI);
   const camPanY = Math.sin((localFrame / Math.max(30, sceneFrames)) * Math.PI * 2) * 5;
   const exitFade = interpolate(
     localFrame,
@@ -62,7 +80,7 @@ const SceneFrame = ({
     [1, 0.88],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
-  const stageScale = Number((1.13 * (0.96 + stageEnter * 0.04) * camBreathe).toFixed(4));
+  const stageScale = Number((1.14 * hookBurstScale * camBreathe).toFixed(4));
 
   const takeawayDelay = Math.min(Math.max(18, Math.round(sceneFrames * 0.56)), Math.max(18, sceneFrames - 30));
   const takeawayEnter = spring({
@@ -126,62 +144,99 @@ const SceneFrame = ({
         />
       )}
 
-      {/* Scene Pill Tag + Bold Headline (top ~196..375 clearly below y:92..134 watermark & above y:440 card frame) */}
+      {/* Scene Pill Tag + Bold Headline (top: 185px, clearly below @traced.system & above y:340 stage) */}
       <div
         style={{
           position: 'absolute',
-          top: 196,
+          top: 185,
           left: 60,
           right: 60,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-start',
-          gap: 12,
-          transform: `translateY(${(1 - headerEnter) * 18}px)`,
+          gap: 8,
+          transform: `translateY(${(1 - headerEnter) * 16}px)`,
           opacity: headerEnter,
           zIndex: 20,
         }}
       >
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '8px 20px',
-            borderRadius: 999,
-            backgroundColor: pillBg,
-            border: `1.5px solid ${pillBorder}`,
-            boxShadow: isLight ? 'none' : `0 0 22px ${theme.accentPrimary}26`,
-          }}
-        >
-          <span
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div
             style={{
-              width: 9,
-              height: 9,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '6px 18px',
               borderRadius: 999,
-              backgroundColor: theme.accentPrimary,
-              boxShadow: isLight ? 'none' : `0 0 12px ${theme.accentPrimary}`,
-            }}
-          />
-          <span
-            style={{
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              fontSize: 21,
-              fontWeight: 700,
-              letterSpacing: '0.12em',
-              color: pillText,
-              textTransform: 'uppercase',
+              backgroundColor: pillBg,
+              border: `1.5px solid ${pillBorder}`,
+              boxShadow: isLight ? 'none' : `0 0 22px ${theme.accentPrimary}26`,
             }}
           >
-            {plan.pillTag || `STEP ${sceneIndex + 1}`}
-          </span>
+            <span
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: 999,
+                backgroundColor: theme.accentPrimary,
+                boxShadow: isLight ? 'none' : `0 0 12px ${theme.accentPrimary}`,
+              }}
+            />
+            <span
+              style={{
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontSize: 19,
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                color: pillText,
+                textTransform: 'uppercase',
+              }}
+            >
+              {formatStepBadge(plan.pillTag, sceneIndex)}
+            </span>
+          </div>
+
+          {isHookScene && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '5px 14px',
+                borderRadius: 999,
+                backgroundColor: 'rgba(249, 115, 22, 0.16)',
+                border: '1.5px solid #F97316',
+                boxShadow: `0 0 ${Math.round(14 + Math.sin(localFrame * 0.45) * 8)}px rgba(249, 115, 22, 0.48)`,
+              }}
+            >
+              <SystemAssetBadge
+                iconKey={plan.items?.[0]?.iconKey}
+                label={`${plan.headline || ''} ${scene.narration || ''}`}
+                sceneText={scene.narration || ''}
+                isActive
+                isLight={isLight}
+                size={26}
+              />
+              <span
+                style={{
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontSize: 17,
+                  fontWeight: 900,
+                  color: '#F97316',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                {hookMetricBadge}
+              </span>
+            </div>
+          )}
         </div>
 
         <h1
           style={{
             margin: 0,
             fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontSize: 50,
+            fontSize: 40,
             fontWeight: 900,
             lineHeight: 1.12,
             letterSpacing: '-0.02em',
@@ -193,14 +248,14 @@ const SceneFrame = ({
         </h1>
       </div>
 
-      {/* Main Interactive Simulator Stage centered cleanly inside y: 440..1360 with hyper-frame camera focus */}
+      {/* Main Interactive Simulator Stage centered in middle safe zone (y: 340..1320) */}
       <div
         style={{
           position: 'absolute',
-          top: 440,
+          top: 340,
           left: 48,
           right: 48,
-          height: 920,
+          height: 980,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -220,6 +275,7 @@ const SceneFrame = ({
             localFrame={localFrame}
             sceneFrames={sceneFrames}
             theme={theme}
+            sceneText={scene.narration || ''}
           />
         </div>
       </div>
@@ -229,7 +285,7 @@ const SceneFrame = ({
         <div
           style={{
             position: 'absolute',
-            top: 1392,
+            top: 1350,
             left: 60,
             right: 60,
             padding: '20px 28px',
@@ -267,12 +323,13 @@ const SceneFrame = ({
         </div>
       )}
 
-      {/* Bottom Synced Word-Level Captions */}
+      {/* Bottom Safe-Zone Synced Word-Level Captions (bottom: 305px, above progress pill) */}
       {captions && (
         <WordCaptions
           wordTimings={scene.wordTimings}
           localFrame={localFrame}
           theme={theme}
+          position="bottom"
         />
       )}
     </AbsoluteFill>
@@ -282,6 +339,9 @@ const SceneFrame = ({
 export const ExplainerVideo = ({
   theme,
   scenes = [],
+  mode = 'tech_explainer',
+  animationStyle = '',
+  codeChallenge = null,
   brandHandle = DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
@@ -289,6 +349,21 @@ export const ExplainerVideo = ({
   whooshUrl = null,
   popUrl = null,
 }) => {
+  if (
+    mode === 'code_challenge' ||
+    animationStyle === 'code_challenge' ||
+    Boolean(codeChallenge)
+  ) {
+    return (
+      <CodeChallengeReel
+        codeChallenge={codeChallenge || {}}
+        scenes={scenes}
+        captions={captions}
+        bgmUrl={bgmUrl}
+      />
+    );
+  }
+
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const isLight = Boolean(theme.isLight);

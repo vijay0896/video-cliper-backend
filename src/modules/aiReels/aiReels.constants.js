@@ -12,6 +12,7 @@ export const AI_REELS_MODELS = {
 export const AI_REELS_MODES = {
   TECH_EXPLAINER: 'tech_explainer',
   ISOMETRIC_3D: 'isometric_3d',
+  CODE_CHALLENGE: 'code_challenge',
 };
 
 export const DIORAMA_ENVIRONMENTS = {

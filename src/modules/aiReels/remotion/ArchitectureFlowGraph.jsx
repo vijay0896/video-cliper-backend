@@ -6,10 +6,12 @@ import { BlueprintCard, TerminalHeaderBar } from './simulators/SimulatorPrimitiv
 
 const CARD_W = 340;
 const CARD_H = 112;
-const ROW_GAP = 38;
+const ROW_GAP = 42;
 const CONTAINER_W = 772;
 const PAD_X = 16;
-const PAD_Y = 14;
+const PAD_Y = 24;
+
+const formatStepText = (val) => String(val || '').replace(/\b(0*1)\s+STEPS\b/gi, '$1 STEP');
 
 const getNodeRect = (idx) => {
   const row = Math.floor(idx / 2);
@@ -56,7 +58,7 @@ const sampleConnectorPoint = (start, end, t) => {
  * Uses Eraser.io-style `SystemNodeCard` white blueprint nodes, curved orthogonal SVG connectors,
  * progressive active orange (`#F97316`) / visited emerald (`#10B981`) states, and Return IP trace.
  */
-export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180, theme = {} }) => {
+export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180, theme = {}, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
   const orange = theme.accentPrimary || '#F97316';
@@ -106,8 +108,12 @@ export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180,
   );
   const packetColor = isReturning ? emerald : orange;
 
-  const returnIpText = data.responseBadge || rawNodes[rawNodes.length - 1]?.badge || '142.250.190.46';
-  const headerBadge = isReturning ? returnIpText : rawNodes[activeFwdIdx]?.badge || 'ROUTING';
+  const returnIpText = formatStepText(
+    data.responseBadge || rawNodes[rawNodes.length - 1]?.badge || '142.250.190.46'
+  );
+  const headerBadge = isReturning
+    ? returnIpText
+    : formatStepText(rawNodes[activeFwdIdx]?.badge || 'ROUTING');
 
   return (
     <BlueprintCard theme={theme} frame={frame} fps={fps} padding="0">
@@ -165,8 +171,8 @@ export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180,
             <div
               style={{
                 position: 'absolute',
-                left: Math.max(96, Math.min(CONTAINER_W - 96, packetPt.x)),
-                top: Math.max(26, packetPt.y - 26),
+                left: Math.max(140, Math.min(CONTAINER_W - 140, packetPt.x)),
+                top: Math.max(32, packetPt.y - 38),
                 transform: 'translate(-50%, -100%)',
                 padding: '4px 12px',
                 borderRadius: 999,
@@ -177,7 +183,7 @@ export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180,
                 fontWeight: 900,
                 color: '#090C10',
                 whiteSpace: 'nowrap',
-                zIndex: 8,
+                zIndex: 10,
                 pointerEvents: 'none',
               }}
             >
@@ -208,15 +214,17 @@ export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180,
                   width: CARD_W,
                   height: CARD_H,
                   zIndex: isActive ? 5 : 2,
-                  opacity: enter,
+                  opacity: enter * (isActive ? 1 : isAlreadyVisited ? 0.92 : 0.76),
                 }}
               >
                 <SystemNodeCard
                   label={node.label}
-                  subtitle={node.subtitle}
-                  badge={node.badge}
+                  subtitle={formatStepText(node.subtitle)}
+                  badge={formatStepText(node.badge)}
                   iconKey={node.iconKey || node.icon}
                   icon={node.icon}
+                  sceneText={sceneText}
+                  theme={theme}
                   state={nodeState}
                   style={{ width: '100%', height: '100%' }}
                 />

@@ -243,6 +243,7 @@ export const renderExplainerReel = async ({
   visualStyle = DEFAULT_VISUAL_STYLE,
   dioramaEnvironment = 'midnight_city',
   worldMap = null,
+  codeChallenge = null,
   brandHandle = env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
@@ -290,6 +291,8 @@ export const renderExplainerReel = async ({
         }
       : {
           title: title || 'Tech Explainer Reel',
+          mode,
+          ...(codeChallenge ? { codeChallenge } : {}),
           theme,
           brandHandle: safeBrandHandle,
           captions: Boolean(captions),

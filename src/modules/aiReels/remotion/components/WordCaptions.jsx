@@ -90,7 +90,7 @@ const groupWordPhrases = (wordTimings = []) => {
   }));
 };
 
-export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
+export const WordCaptions = ({ wordTimings = [], localFrame, theme, position = 'bottom', bottomOffset = 305 }) => {
   const { fps } = useVideoConfig();
   const currentSec = localFrame / fps;
   const isLight = Boolean(theme.isLight);
@@ -119,17 +119,19 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
   const activeColor = isLight ? '#EA580C' : (theme.captionHighlight || '#F97316');
   const glowColor = activeColor === '#F97316' ? '#FBBF24' : activeColor;
 
+  const isTop = position === 'top';
+
   return (
     <div
       style={{
         position: 'absolute',
-        bottom: 165,
-        left: 60,
-        right: 60,
+        ...(isTop ? { top: 175 } : { bottom: bottomOffset }),
+        left: 64,
+        right: 64,
         display: 'flex',
         justifyContent: 'center',
         pointerEvents: 'none',
-        zIndex: 40,
+        zIndex: 45,
       }}
     >
       <div
@@ -167,7 +169,7 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme }) => {
                 fontFamily:
                   'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontWeight: 900,
-                fontSize: 46,
+                fontSize: isTop ? 40 : 46,
                 lineHeight: 1.16,
                 letterSpacing: hasPunct ? '0.015em' : '-0.01em',
                 color: isSpoken ? activeColor : baseText,

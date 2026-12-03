@@ -14,7 +14,7 @@ import { BlueprintCard, TerminalHeaderBar } from './simulators/SimulatorPrimitiv
  * using Eraser.io-style `SystemNodeCard`s linked by a curved orthogonal SVG connector + animated packet dot
  * paired with a 3-beat load meter (Healthy -> Spike -> Recovery / Fail-Open).
  */
-export const ServerConnectionVisualizer = ({ data = {}, frame = 0, sceneFrames = 180, theme = {} }) => {
+export const ServerConnectionVisualizer = ({ data = {}, frame = 0, sceneFrames = 180, theme = {}, sceneText = '' }) => {
   const { fps } = useVideoConfig();
   const beats = getSceneBeats(frame, sceneFrames);
 
@@ -144,6 +144,8 @@ export const ServerConnectionVisualizer = ({ data = {}, frame = 0, sceneFrames =
               badge={isDanger ? 'BURST' : 'STREAM'}
               iconKey={data.clientIconKey || 'load-balancer'}
               icon="globe"
+              sceneText={sceneText}
+              theme={theme}
               state={isDanger ? 'active' : 'completed'}
             />
           </div>
@@ -155,6 +157,8 @@ export const ServerConnectionVisualizer = ({ data = {}, frame = 0, sceneFrames =
               badge={`${roundedLoad}% ${data.unit || 'LOAD'}`}
               iconKey={data.iconKey || 'database-sql'}
               icon="database"
+              sceneText={sceneText}
+              theme={theme}
               state={isDanger ? 'active' : 'completed'}
             />
           </div>
