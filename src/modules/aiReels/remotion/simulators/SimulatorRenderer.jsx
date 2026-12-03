@@ -1,9 +1,9 @@
 import React from 'react';
+import { ArchitectureFlowGraph } from '../ArchitectureFlowGraph.jsx';
+import { CacheTtlVisualizer } from '../CacheTtlVisualizer.jsx';
+import { ServerConnectionVisualizer } from '../ServerConnectionVisualizer.jsx';
 import { BarComparisonChart } from './BarComparisonChart.jsx';
-import {
-  ResourceGaugeSimulator,
-  StatCounterSimulator,
-} from './ScaleSimulators.jsx';
+import { StatCounterSimulator } from './ScaleSimulators.jsx';
 import {
   LiveDataTableSimulator,
   NodeClusterSimulator,
@@ -15,8 +15,10 @@ import {
 } from './DeveloperSimulators.jsx';
 
 const SIMULATOR_MAP = {
+  architecture_flow: ArchitectureFlowGraph,
+  cache_ttl: CacheTtlVisualizer,
   stat_counter: StatCounterSimulator,
-  resource_gauge: ResourceGaugeSimulator,
+  resource_gauge: ServerConnectionVisualizer,
   live_data_table: LiveDataTableSimulator,
   node_cluster: NodeClusterSimulator,
   bar_comparison: BarComparisonChart,

@@ -346,8 +346,10 @@ const parseSilenceCuts = (stderrText, scenes, totalDurationSec) => {
     }
   }
 
-  // Compute expected cumulative cut timestamps by spoken character weight
-  const weights = scenes.map((s) => Math.max(10, String(s.ttsText || s.narration || '').length));
+  // Compute expected cumulative cut timestamps by spoken word count (uniform across Roman & Devanagari)
+  const weights = scenes.map((s) =>
+    Math.max(3, String(s.narration || s.ttsText || '').trim().split(/\s+/).filter(Boolean).length)
+  );
   const totalWeight = weights.reduce((acc, w) => acc + w, 0);
   const expectedCuts = [];
   let runningWeight = 0;
@@ -356,8 +358,8 @@ const parseSilenceCuts = (stderrText, scenes, totalDurationSec) => {
     expectedCuts.push(Number(((runningWeight / totalWeight) * totalDurationSec).toFixed(3)));
   }
 
-  // Snap each expected boundary to the strongest nearby pause rather than picking arbitrary intra-scene pauses
-  const maxDriftSec = Math.max(2.0, totalDurationSec * 0.14);
+  // Tight drift bound (+/- 5%, max 3.8s) prevents long scenes from absorbing adjacent scenes
+  const maxDriftSec = Math.max(1.2, Math.min(3.8, totalDurationSec * 0.05));
   const resolvedCuts = [];
   for (let i = 0; i < neededCuts; i += 1) {
     const expected = expectedCuts[i];
@@ -449,7 +451,8 @@ const synthesizeGeminiBatchScenes = async (
 
   const rawBufferPath = path.join(workDir, `tts_master_raw_${Date.now()}.bin`);
   const masterWavPath = path.join(workDir, `tts_master_${Date.now()}.wav`);
-  const tempFiles = [rawBufferPath, masterWavPath];
+  const normalizedMasterPath = path.join(workDir, `tts_master_norm_${Date.now()}.wav`);
+  const tempFiles = [rawBufferPath, masterWavPath, normalizedMasterPath];
 
   try {
     const rawBuffer = Buffer.from(audioPart.data, 'base64');
@@ -477,7 +480,25 @@ const synthesizeGeminiBatchScenes = async (
       await execa('ffmpeg', ['-y', '-i', rawBufferPath, '-ar', '24000', '-ac', '1', masterWavPath]);
     }
 
-    const masterProbe = await MediaService.probeVideo(masterWavPath);
+    // Single normalized mastering pass on the full batch audio so timbre/pitch stay 100% uniform
+    try {
+      await execa('ffmpeg', [
+        '-y',
+        '-i',
+        masterWavPath,
+        '-af',
+        FALLBACK_MASTER_FILTER.replace(',apad=pad_dur=0.45', ''),
+        '-ar',
+        '24000',
+        '-ac',
+        '1',
+        normalizedMasterPath,
+      ]);
+    } catch {
+      fs.copyFileSync(masterWavPath, normalizedMasterPath);
+    }
+
+    const masterProbe = await MediaService.probeVideo(normalizedMasterPath);
     const totalDurationSec = Math.max(
       scenes.length * 1.5,
       Number(masterProbe?.duration) || scenes.length * 4
@@ -485,7 +506,7 @@ const synthesizeGeminiBatchScenes = async (
 
     const silenceProbe = await execa('ffmpeg', [
       '-i',
-      masterWavPath,
+      normalizedMasterPath,
       '-af',
       'silencedetect=noise=-32dB:d=0.28',
       '-f',
@@ -495,13 +516,13 @@ const synthesizeGeminiBatchScenes = async (
 
     const cuts = parseSilenceCuts(silenceProbe.stderr, scenes, totalDurationSec);
     const points = [0, ...cuts, totalDurationSec];
-    const rawFiles = [];
+    const mp3Slices = [];
 
     for (let i = 0; i < scenes.length; i += 1) {
-      const startSec = Math.max(0, points[i] - (i === 0 ? 0 : 0.04));
-      const endSec = Math.min(totalDurationSec, points[i + 1] + (i === scenes.length - 1 ? 0 : 0.04));
+      const startSec = Math.max(0, points[i] - (i === 0 ? 0 : 0.03));
+      const endSec = Math.min(totalDurationSec, points[i + 1] + (i === scenes.length - 1 ? 0 : 0.03));
       const clipDur = Math.max(0.5, endSec - startSec);
-      const rawSlicePath = path.join(workDir, `raw_tts_${i + 1}.wav`);
+      const outMp3Path = path.join(workDir, `tts_${i + 1}.mp3`);
 
       const sliceArgs = [
         '-y',
@@ -509,20 +530,30 @@ const synthesizeGeminiBatchScenes = async (
         startSec.toFixed(3),
         ...(i < scenes.length - 1 ? ['-t', clipDur.toFixed(3)] : []),
         '-i',
-        masterWavPath,
+        normalizedMasterPath,
+        ...(i === scenes.length - 1 ? ['-af', 'apad=pad_dur=0.35'] : []),
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '192k',
         '-ar',
-        '24000',
+        '44100',
         '-ac',
-        '1',
-        rawSlicePath,
+        '2',
+        outMp3Path,
       ];
 
       await execa('ffmpeg', sliceArgs);
-      rawFiles.push(rawSlicePath);
+      const probe = await MediaService.probeVideo(outMp3Path);
+      mp3Slices.push({
+        audioPath: outMp3Path,
+        audioFilename: `tts_${i + 1}.mp3`,
+        durationSec: Number(Math.max(1.5, Number(probe?.duration) || clipDur).toFixed(2)),
+      });
     }
 
-    onLog?.(`Voiceover synthesized in 1 Gemini batch call (${usedModel})`);
-    return { model: usedModel, rawFiles };
+    onLog?.(`Voiceover synthesized in 1 Gemini batch call (${usedModel}) with single normalized audio pass`);
+    return { model: usedModel, mp3Slices };
   } finally {
     await cleanupFiles(tempFiles);
   }
@@ -644,17 +675,17 @@ export const generateAllScenesVoiceover = async (
     throw new AppError('At least one storyboard scene is required for voiceover synthesis', 400);
   }
 
-  const preset = findPreset(voiceName);
+  const preset = findPreset(voiceName || 'Charon');
   const edgeVoice = /Neural$/i.test(String(voiceName || '')) ? voiceName : preset.edgeFallback;
-  const edgeRate = resolveEdgeRate(preset.rate, voiceStyle);
-  const pitch = preset.pitch || '+1Hz';
+  const edgeRate = '+0%';
+  const pitch = '+0Hz';
 
   const voiceovers = [];
   const rawTempFiles = [];
 
   try {
     let usedEngine = '';
-    let batchRawFiles = null;
+    let batchSlices = null;
 
     if (!/Neural$/i.test(String(voiceName || '')) && aiBeta) {
       try {
@@ -665,9 +696,8 @@ export const generateAllScenesVoiceover = async (
           workDir,
           onLog,
         });
-        batchRawFiles = batchResult.rawFiles;
+        batchSlices = batchResult.mp3Slices;
         usedEngine = batchResult.model;
-        rawTempFiles.push(...batchRawFiles);
       } catch (geminiErr) {
         const shortReason = String(geminiErr?.message || 'error').slice(0, 90);
         logger.warn(`[AiReelsTTS] Gemini batch TTS unavailable (${shortReason}), falling back to Edge TTS`);
@@ -677,29 +707,24 @@ export const generateAllScenesVoiceover = async (
       }
     }
 
-    if (batchRawFiles) {
+    if (batchSlices) {
       for (let i = 0; i < scenes.length; i += 1) {
         const scene = scenes[i];
-        const audioFilename = `tts_${i + 1}.mp3`;
-        const audioPath = path.join(workDir, audioFilename);
-        const rawDurationSec = await masterAudioClip({
-          rawPath: batchRawFiles[i],
-          outMp3Path: audioPath,
-        });
-        const durationSec = Number(Math.max(1.8, rawDurationSec).toFixed(2));
-        const wordTimings = alignNarrationWordTimings(scene.narration, null, durationSec);
+        const slice = batchSlices[i];
+        const wordTimings = alignNarrationWordTimings(scene.narration, null, slice.durationSec);
         voiceovers.push({
-          audioPath,
-          audioFilename,
-          durationSec,
+          audioPath: slice.audioPath,
+          audioFilename: slice.audioFilename,
+          durationSec: slice.durationSec,
           wordTimings,
           engine: usedEngine,
         });
       }
-      onLog?.(`Studio voice mastering applied to all ${voiceovers.length} scenes`);
+      onLog?.(`Single normalized audio pass applied uniformly across ${voiceovers.length} scenes`);
       return voiceovers;
     }
 
+    let lockedEdgeVoice = edgeVoice;
     for (let i = 0; i < scenes.length; i += 1) {
       const scene = scenes[i];
       const rawMp3Path = path.join(workDir, `raw_edge_${i + 1}.mp3`);
@@ -709,11 +734,12 @@ export const generateAllScenesVoiceover = async (
 
       const { captionSource, boundaries, usedEdgeVoice } = await synthesizeEdgeClipWithRetry({
         scene,
-        edgeVoice,
+        edgeVoice: lockedEdgeVoice,
         rate: edgeRate,
         pitch,
         rawMp3Path,
       });
+      lockedEdgeVoice = usedEdgeVoice;
 
       const rawDurationSec = await masterAudioClip({
         rawPath: rawMp3Path,

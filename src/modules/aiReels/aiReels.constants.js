@@ -319,6 +319,8 @@ export const VALID_SCENE_TYPES = [
 ];
 
 export const VALID_VISUALIZER_TYPES = [
+  'architecture_flow',
+  'cache_ttl',
   'stat_counter',
   'resource_gauge',
   'live_data_table',
@@ -345,6 +347,51 @@ export const TECH_ICON_NAMES = [
   'warning',
   'rocket',
 ];
+
+export const SYSTEM_ASSET_PATHS = {
+  // clients/
+  browser: 'assets/system-design/clients/browser.svg',
+  'mobile-app': 'assets/system-design/clients/mobile-app.svg',
+  user: 'assets/system-design/clients/user.svg',
+  desktop: 'assets/system-design/clients/desktop.svg',
+  terminal: 'assets/system-design/clients/terminal.svg',
+  // network/
+  'dns-server': 'assets/system-design/network/dns-server.svg',
+  'root-server': 'assets/system-design/network/root-server.svg',
+  'tld-server': 'assets/system-design/network/tld-server.svg',
+  'auth-server': 'assets/system-design/network/auth-server.svg',
+  cdn: 'assets/system-design/network/cdn.svg',
+  'load-balancer': 'assets/system-design/network/load-balancer.svg',
+  'api-gateway': 'assets/system-design/network/api-gateway.svg',
+  firewall: 'assets/system-design/network/firewall.svg',
+  router: 'assets/system-design/network/router.svg',
+  // compute/
+  microservice: 'assets/system-design/compute/microservice.svg',
+  'worker-queue': 'assets/system-design/compute/worker-queue.svg',
+  'auth-service': 'assets/system-design/compute/auth-service.svg',
+  'rate-limiter': 'assets/system-design/compute/rate-limiter.svg',
+  'server-rack': 'assets/system-design/compute/server-rack.svg',
+  container: 'assets/system-design/compute/container.svg',
+  'cloud-function': 'assets/system-design/compute/cloud-function.svg',
+  // storage/
+  'database-sql': 'assets/system-design/storage/database-sql.svg',
+  'database-nosql': 'assets/system-design/storage/database-nosql.svg',
+  'cache-memory': 'assets/system-design/storage/cache-memory.svg',
+  'object-storage': 'assets/system-design/storage/object-storage.svg',
+  'search-index': 'assets/system-design/storage/search-index.svg',
+  'message-broker': 'assets/system-design/storage/message-broker.svg',
+  // brands/
+  redis: 'assets/system-design/brands/redis.svg',
+  kafka: 'assets/system-design/brands/kafka.svg',
+  postgres: 'assets/system-design/brands/postgres.svg',
+  mongodb: 'assets/system-design/brands/mongodb.svg',
+  nginx: 'assets/system-design/brands/nginx.svg',
+  docker: 'assets/system-design/brands/docker.svg',
+  kubernetes: 'assets/system-design/brands/kubernetes.svg',
+  cloudflare: 'assets/system-design/brands/cloudflare.svg',
+};
+
+export const SYSTEM_ASSET_KEYS = Object.keys(SYSTEM_ASSET_PATHS);
 
 export const DEFAULT_MOTION_PLAN = {
   sceneType: 'hook_card',

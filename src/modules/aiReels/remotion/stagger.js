@@ -14,8 +14,9 @@ export const getCardStaggerFrame = (index, totalCount, sceneFrames = 180) => {
 };
 
 /**
- * Converts a scene's audio duration into Remotion frames using Math.ceil
- * plus a +10 frame tail buffer on the final scene so final syllables never clip.
+ * Converts a scene's exact spoken segment / audio duration into Remotion frames using Math.ceil
+ * (preferring `narrationSegment` or `wordTimings` tail when present, with a +8 frame tail buffer
+ * only on the final scene so final syllables never clip and middle scenes never freeze).
  * @param {object} scene
  * @param {number} idx
  * @param {number} totalScenes
@@ -23,10 +24,24 @@ export const getCardStaggerFrame = (index, totalCount, sceneFrames = 180) => {
  * @returns {number}
  */
 export const getSceneDurationFrames = (scene, idx, totalScenes, fps = 30) => {
-  const sec = Math.max(1.5, Number(scene?.durationSec) || 5);
+  const segStart = Number(scene?.narrationSegment?.startSec);
+  const segEnd = Number(scene?.narrationSegment?.endSec);
+  const hasSegment =
+    Number.isFinite(segStart) && Number.isFinite(segEnd) && segEnd > segStart + 0.4;
+
+  const lastWordEnd =
+    Array.isArray(scene?.wordTimings) && scene.wordTimings.length > 0
+      ? Number(scene.wordTimings[scene.wordTimings.length - 1]?.endSec)
+      : NaN;
+
+  const rawSec = hasSegment
+    ? segEnd - segStart
+    : Number(scene?.durationSec) || (Number.isFinite(lastWordEnd) ? lastWordEnd + 0.25 : 5);
+
+  const sec = Math.max(1.5, rawSec);
   const baseFrames = Math.max(30, Math.ceil(sec * fps));
   const isLast = idx === totalScenes - 1;
-  return baseFrames + (isLast ? 10 : 0);
+  return baseFrames + (isLast ? 8 : 0);
 };
 
 /**

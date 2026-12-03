@@ -57,6 +57,7 @@ export const motionItemSchema = z.object({
   icon: z.string().trim().default('server').transform((val) =>
     TECH_ICON_NAMES.includes(val.toLowerCase()) ? val.toLowerCase() : 'server'
   ),
+  iconKey: z.string().trim().max(40).optional(),
 });
 
 const impactRowSchema = z.object({
@@ -80,6 +81,22 @@ const recapStepSchema = z.object({
   badge: z.string().trim().max(32).optional().default(''),
 });
 
+const flowNodeSchema = z.object({
+  id: z.string().trim().max(32).optional(),
+  label: z.string().trim().max(36),
+  subtitle: z.string().trim().max(48).optional().default(''),
+  icon: z.string().trim().max(24).optional().default('server'),
+  iconKey: z.string().trim().max(40).optional(),
+  badge: z.string().trim().max(32).optional().default(''),
+});
+
+const flowEdgeSchema = z.object({
+  fromId: z.string().trim().max(32).optional(),
+  toId: z.string().trim().max(32).optional(),
+  label: z.string().trim().max(32).optional(),
+  type: z.enum(['request', 'response']).optional(),
+});
+
 const visualizerDataSchema = z
   .object({
     // stat_counter
@@ -98,6 +115,8 @@ const visualizerDataSchema = z
     // resource_gauge
     nodeTitle: z.string().max(60).optional(),
     nodeSubtitle: z.string().max(80).optional(),
+    iconKey: z.string().max(40).optional(),
+    clientIconKey: z.string().max(40).optional(),
     unit: z.string().max(16).optional(),
     baselinePct: z.coerce.number().min(0).max(100).optional(),
     spikePct: z.coerce.number().min(0).max(100).optional(),
@@ -155,6 +174,23 @@ const visualizerDataSchema = z
     steps: z.array(recapStepSchema).max(5).optional(),
     ctaLabel: z.string().max(40).optional(),
     questionText: z.string().max(140).optional(),
+
+    // architecture_flow
+    flowTitle: z.string().max(60).optional(),
+    nodes: z.array(flowNodeSchema).max(6).optional(),
+    edges: z.array(flowEdgeSchema).max(8).optional(),
+    responseBadge: z.string().max(40).optional(),
+
+    // cache_ttl
+    cacheTitle: z.string().max(60).optional(),
+    cacheKey: z.string().max(64).optional(),
+    cacheValue: z.string().max(64).optional(),
+    iconKey: z.string().max(40).optional(),
+    refreshIconKey: z.string().max(40).optional(),
+    initialTtlSec: z.coerce.number().int().min(5).max(86400).optional(),
+    midTtlSec: z.coerce.number().int().min(1).max(86400).optional(),
+    hitLatency: z.string().max(24).optional(),
+    refreshSource: z.string().max(48).optional(),
   })
   .passthrough();
 
@@ -303,7 +339,7 @@ export const generateReelSchema = z.object({
   script: optionalString,
   title: optionalString,
   hookText: optionalString,
-  scenes: z.array(sceneSchema).min(1).max(12).optional(),
+  scenes: z.array(sceneSchema).min(1).max(16).optional(),
   worldMap: worldMapSchema.optional(),
   durationSeconds: z.coerce.number().int().min(20).max(120).default(45),
   language: z.enum(['hinglish', 'hindi', 'english']).default('hinglish'),

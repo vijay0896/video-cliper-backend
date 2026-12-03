@@ -162,7 +162,7 @@ const deriveContextualItems = ({ scene, headline, takeaway, sceneType, pillTag }
 
 const VISUALIZER_BY_SCENE = {
   hook_card: 'stat_counter',
-  architecture_flow: 'code_inspector',
+  architecture_flow: 'architecture_flow',
   layer_stack: 'code_inspector',
   lookup_table: 'live_data_table',
   comparison_split: 'bar_comparison',
@@ -193,6 +193,55 @@ const normalizeVisualizerData = ({
   const normalizedBrand = rawBrand.startsWith('@') ? rawBrand : `@${rawBrand}`;
   const followCta = `FOLLOW ${normalizedBrand.toUpperCase()}`;
   const data = rawData && typeof rawData === 'object' ? { ...rawData } : {};
+
+  if (visualizerType === 'architecture_flow') {
+    const rawNodes = Array.isArray(data.nodes) ? data.nodes : [];
+    const nodes =
+      rawNodes.length >= 2
+        ? rawNodes.slice(0, 6).map((n, idx) => ({
+            id: String(n?.id || `node_${idx + 1}`).trim().slice(0, 32),
+            label: String(n?.label || `Node ${idx + 1}`).trim().slice(0, 36),
+            subtitle: String(n?.subtitle || '').trim().slice(0, 48),
+            icon: TECH_ICON_NAMES.includes(String(n?.icon || '').toLowerCase())
+              ? String(n.icon).toLowerCase()
+              : 'server',
+            ...(n?.iconKey ? { iconKey: String(n.iconKey).trim().slice(0, 40) } : {}),
+            badge: String(n?.badge || '').trim().slice(0, 32),
+          }))
+        : items.slice(0, 4).map((it, idx) => ({
+            id: `node_${idx + 1}`,
+            label: it.title.slice(0, 36),
+            subtitle: it.subtitle.slice(0, 48),
+            icon: it.icon || 'server',
+            ...(it.iconKey ? { iconKey: String(it.iconKey).trim().slice(0, 40) } : {}),
+            badge: it.badge || '',
+          }));
+    return {
+      flowTitle: String(data.flowTitle || headline).trim().slice(0, 60),
+      nodes,
+      ...(Array.isArray(data.edges) ? { edges: data.edges.slice(0, 8) } : {}),
+      responseBadge: String(data.responseBadge || connectorLabel || 'RESOLVED').trim().slice(0, 40),
+    };
+  }
+
+  if (visualizerType === 'cache_ttl') {
+    const initialTtlSec = Math.max(5, Math.min(86400, Math.round(Number(data.initialTtlSec) || 300)));
+    const midTtlSec = Math.max(
+      1,
+      Math.min(initialTtlSec - 1, Math.round(Number(data.midTtlSec) || Math.round(initialTtlSec * 0.4)))
+    );
+    return {
+      cacheTitle: String(data.cacheTitle || headline || 'CACHE & TTL STORE').trim().slice(0, 60),
+      cacheKey: String(data.cacheKey || items[0]?.title || 'key:session_42').trim().slice(0, 64),
+      cacheValue: String(data.cacheValue || items[0]?.subtitle || '142.250.190.46').trim().slice(0, 64),
+      initialTtlSec,
+      midTtlSec,
+      hitLatency: String(data.hitLatency || '2ms').trim().slice(0, 24),
+      refreshSource: String(data.refreshSource || 'Origin Server').trim().slice(0, 48),
+      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
+      ...(data.refreshIconKey ? { refreshIconKey: String(data.refreshIconKey).trim().slice(0, 40) } : {}),
+    };
+  }
 
   if (visualizerType === 'stat_counter') {
     const startValue = Number.isFinite(Number(data.startValue)) ? Number(data.startValue) : 0;
@@ -243,6 +292,8 @@ const normalizeVisualizerData = ({
       spikeMetric: String(data.spikeMetric || '10,000 QPS').trim().slice(0, 32),
       recoveredMetric: String(data.recoveredMetric || '1,400 QPS').trim().slice(0, 32),
       fixLabel: String(data.fixLabel || takeaway || 'Traffic Shield Active').trim().slice(0, 72),
+      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
+      ...(data.clientIconKey ? { clientIconKey: String(data.clientIconKey).trim().slice(0, 40) } : {}),
       ...(data.fixBadge ? { fixBadge: String(data.fixBadge).trim().slice(0, 48) } : {}),
       ...(data.statusBadge ? { statusBadge: String(data.statusBadge).trim().slice(0, 48) } : {}),
       ...(data.statusTone ? { statusTone: normalizeTone(data.statusTone, 'ok') } : {}),
@@ -614,7 +665,8 @@ export const normalizeStoryboardScenes = (
   brandHandle
 ) => {
   const valid = rawScenes.filter((s) => String(s?.narration || '').trim().length > 0);
-  const capped = valid.length > 8 ? capStoryboardScenes(valid, 8) : valid;
+  const maxAllowedScenes = Math.max(8, Math.min(14, Math.ceil(durationSeconds / 8)));
+  const capped = valid.length > maxAllowedScenes ? capStoryboardScenes(valid, maxAllowedScenes) : valid;
   const count = Math.max(1, capped.length);
   let prevVisualizerType = null;
 

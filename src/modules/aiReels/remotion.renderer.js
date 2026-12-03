@@ -265,6 +265,7 @@ export const renderExplainerReel = async ({
       index: scene.index,
       narration: scene.narration,
       durationSec: scene.durationSec,
+      ...(scene.narrationSegment ? { narrationSegment: scene.narrationSegment } : {}),
       audioUrl:
         scene.audioUrl ||
         `http://127.0.0.1:${env.PORT}/videos/aireel_${jobId}/${scene.audioFilename}`,

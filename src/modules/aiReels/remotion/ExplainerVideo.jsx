@@ -46,6 +46,24 @@ const SceneFrame = ({
     config: { damping: 16, stiffness: 140 },
   });
 
+  const stageEnter = spring({
+    frame: localFrame,
+    fps,
+    config: { damping: 16, stiffness: 120 },
+  });
+  const camBreathe = interpolate(localFrame, [0, Math.max(30, sceneFrames)], [1.0, 1.055], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const camPanY = Math.sin((localFrame / Math.max(30, sceneFrames)) * Math.PI * 2) * 5;
+  const exitFade = interpolate(
+    localFrame,
+    [Math.max(0, sceneFrames - 7), Math.max(1, sceneFrames)],
+    [1, 0.88],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+  );
+  const stageScale = Number((1.13 * (0.96 + stageEnter * 0.04) * camBreathe).toFixed(4));
+
   const takeawayDelay = Math.min(Math.max(18, Math.round(sceneFrames * 0.56)), Math.max(18, sceneFrames - 30));
   const takeawayEnter = spring({
     frame: Math.max(0, localFrame - takeawayDelay),
@@ -175,7 +193,7 @@ const SceneFrame = ({
         </h1>
       </div>
 
-      {/* Main Interactive Simulator Stage centered cleanly inside y: 440..1360 (~14% boosted scale) */}
+      {/* Main Interactive Simulator Stage centered cleanly inside y: 440..1360 with hyper-frame camera focus */}
       <div
         style={{
           position: 'absolute',
@@ -191,8 +209,9 @@ const SceneFrame = ({
       >
         <div
           style={{
-            width: 840,
-            transform: 'scale(1.14)',
+            width: 820,
+            opacity: stageEnter * exitFade,
+            transform: `translateY(${camPanY.toFixed(1)}px) scale(${stageScale})`,
             transformOrigin: 'center center',
           }}
         >

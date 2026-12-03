@@ -343,12 +343,23 @@ export class AiReelsService {
       });
       voiceovers.forEach((v) => tempFilesToClean.push(v.audioPath));
 
-      const hydratedScenes = scenes.map((scene, idx) => ({
-        ...scene,
-        audioFilename: voiceovers[idx].audioFilename,
-        durationSec: voiceovers[idx].durationSec,
-        wordTimings: voiceovers[idx].wordTimings,
-      }));
+      let cumulativeSec = 0;
+      const hydratedScenes = scenes.map((scene, idx) => {
+        const dur = Number(voiceovers[idx].durationSec) || 5;
+        const narrationSegment = {
+          startSec: Number(cumulativeSec.toFixed(3)),
+          endSec: Number((cumulativeSec + dur).toFixed(3)),
+          text: scene.narration,
+        };
+        cumulativeSec += dur;
+        return {
+          ...scene,
+          audioFilename: voiceovers[idx].audioFilename,
+          durationSec: dur,
+          wordTimings: voiceovers[idx].wordTimings,
+          narrationSegment,
+        };
+      });
 
       this.updateJob(jobId, {
         scenes: hydratedScenes,

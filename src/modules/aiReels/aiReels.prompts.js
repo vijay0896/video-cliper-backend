@@ -3,6 +3,7 @@ import {
   DEFAULT_BRAND_HANDLE,
   DEFAULT_VISUAL_STYLE,
   DIORAMA_ENVIRONMENTS,
+  SYSTEM_ASSET_KEYS,
   TECH_ICON_NAMES,
   VALID_ACTION_TYPES,
   VALID_ENTITY_TYPES,
@@ -19,25 +20,28 @@ import {
  */
 
 /**
- * Computes balanced target scene count (4 to 8 meaty scenes) adapted naturally to the script's
- * paragraph/sentence structure and target duration without forcing extra padding scenes.
+ * Computes hyper-paced target scene count (~1 scene per 8-11s of audio, e.g. 10-12 scenes for ~110s)
+ * so every scene stays snappy and the final recap never stretches past 10-12s.
  * @param {number} [durationSeconds=45]
  * @param {number} [explicitCount]
  * @param {string} [script='']
  * @returns {number}
  */
 export const resolveTargetSceneCount = (durationSeconds = 45, explicitCount, script = '') => {
+  const maxForDuration = Math.max(8, Math.min(14, Math.ceil(durationSeconds / 8)));
   if (explicitCount && Number.isFinite(Number(explicitCount))) {
-    return Math.max(4, Math.min(8, Math.round(Number(explicitCount))));
+    return Math.max(4, Math.min(maxForDuration, Math.round(Number(explicitCount))));
   }
   const paragraphCount = String(script || '')
     .split(/\n{2,}|\n/)
     .map((p) => p.trim())
     .filter(Boolean).length;
-  const durationEstimate = Math.round(durationSeconds / 8);
+  const durationEstimate = Math.round(durationSeconds / 9.5);
   const naturalCount =
-    paragraphCount >= 4 && paragraphCount <= 8 ? paragraphCount : durationEstimate;
-  return Math.max(4, Math.min(8, naturalCount));
+    paragraphCount >= 4 && paragraphCount <= maxForDuration && Math.abs(paragraphCount - durationEstimate) <= 2
+      ? paragraphCount
+      : durationEstimate;
+  return Math.max(4, Math.min(maxForDuration, naturalCount));
 };
 
 /**
@@ -160,7 +164,7 @@ export const buildStoryboardPrompt = ({
   const parityRule = buildParityRule(language, brand.withAt);
 
   return `You are a Principal Product Designer & Systems Engineer directing a Minimalist Dark-Blueprint 9:16 Interactive UI Reel in Remotion (${theme.label} theme).
-Map the input script naturally into ~${targetScenes} clean scenes (typically 4 to 8 scenes matching paragraph/sentence flow, ~${avgSec}s each, without inventing padding slides).
+Map the input script into ~${targetScenes} fast-paced scenes (~8-11s per scene, e.g., 10-12 scenes for ~110s audio — NEVER stretch the final kinetic_recap longer than 10-12 seconds).
 
 INPUT SCRIPT:
 """
@@ -171,6 +175,7 @@ STRICT SCRIPT-BOUNDARY & VERBATIM PRESERVATION RULE (CRITICAL):
 - Map ONLY the sentences actually present in INPUT SCRIPT across your scenes in exact chronological order.
 - NEVER drop, omit, paraphrase, summarize, or rewrite ANY words from INPUT SCRIPT — concatenating all scenes' "narration" fields must reproduce EVERY SINGLE WORD of INPUT SCRIPT verbatim.
 - EVERY scene split/boundary MUST fall strictly at a full sentence stop ("." / "?" / "!") — NEVER slice mid-sentence.
+- ZERO FILLER SCENES RULE: NEVER create a standalone scene just for transition fluff (like "chalo example se samajhte hain", "ab shuru hota hai asli magic", or "aaiye dekhte hain kaise"). Merge any transition phrase into the start of the actual technical concept scene it introduces so every single scene teaches a concrete step!
 - STOP IMMEDIATELY ONCE THE FINAL SENTENCE OF INPUT SCRIPT IS ASSIGNED: NEVER invent extra ending, recap, or duplicate CTA scenes after INPUT SCRIPT ends!
 - Only use "kinetic_recap" on the final scene if the user's OWN final paragraph/sentence IS already a recap or closing CTA. Otherwise end directly on the fitting interactive simulator.
 
@@ -182,23 +187,34 @@ STRICT SINGLE-TOPIC, LOGICAL METRICS & INSTAGRAM COPY RULE:
 - LOGICAL METRICS GUARD: NEVER apply technical server units (such as "ms" latency, "QPS", or "MB") to non-technical metaphors or human feelings (e.g., NEVER label "Boring Lecture" with "ms" or "QPS") — reserve ms, QPS, and MB strictly for real network, storage, or database benchmarks.
 - VERB & CTA GUARD: Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — STRICTLY BAN "Debunk" and "SUBSCRIBE". Always use Instagram-native CTAs ("FOLLOW ${brand.upper}").
 
-CHOOSE FROM 8 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
-- INTRO / OVERVIEW RULE: For general intro or high-level architecture overview scenes, ALWAYS use "code_inspector" or "live_data_table" (or "interview_dialogue") — NEVER trigger a fake "resource_gauge" overload spike on an intro/overview scene!
-1. "stat_counter": Rolling counter + dot-matrix scale grid + impact rows. Include explicit semantic "statusBadge" & "statusTone" ("ok"|"warn"|"danger"|"info") matching the real outcome (e.g., "FAIL-OPEN ACTIVE · TRAFFIC ALLOWED" when failing open, not generic peak labels).
+CHOOSE FROM 10 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
+- INTRO / OVERVIEW RULE: For general intro or high-level architecture overview scenes, ALWAYS use "code_inspector", "live_data_table", or "architecture_flow" (NOT "resource_gauge" overload spikes).
+- ROUTING & CACHE MANDATES:
+  * Whenever explaining multi-step request routing (Root -> TLD -> Auth, Client -> Gateway -> Cache -> DB, UPI Switch hops), YOU MUST use "architecture_flow".
+  * Whenever explaining caching, TTL countdown, or session/record expiry, YOU MUST use "cache_ttl".
+  * Restrict "bar_comparison" STRICTLY to genuine numeric speed, size, or load comparisons (e.g., "10 min" vs "30 sec", "800ms" vs "50ms", "17K/s" vs "1.3K/s") — NEVER use "bar_comparison" for domain-vs-IP text or connection handshakes!
+- ICON SELECTION ("iconKey" — REQUIRED ON EVERY DIAGRAM NODE):
+  * Choose exact matching SVG slugs from SYSTEM_ASSETS: ${JSON.stringify(SYSTEM_ASSET_KEYS)}
+  * Match "iconKey" directly to the spoken script (e.g. "browser", "dns-server", "root-server", "tld-server", "auth-server", "redis", "kafka", "postgres", "load-balancer", "api-gateway", "rate-limiter", "cache-memory").
+1. "architecture_flow": Multi-hop animated pipeline graph (4-5 connected nodes in serpentine flow, glowing orange active hop -> emerald visited trail & return IP badge).
+   "visualizerData": { "flowTitle": "DNS RESOLUTION FLOW", "nodes": [{ "id": "browser", "label": "Browser", "subtitle": "google.com?", "iconKey": "browser", "badge": "QUERY" }, { "id": "resolver", "label": "DNS Resolver", "subtitle": "ISP Recursive", "iconKey": "dns-server", "badge": "LOOKUP" }, { "id": "root", "label": "Root (.)", "subtitle": ".com Referral", "iconKey": "root-server", "badge": "REFERRAL" }, { "id": "tld", "label": "TLD (.com)", "subtitle": "NS Lookup", "iconKey": "tld-server", "badge": "TLD" }, { "id": "auth", "label": "Auth (google.com)", "subtitle": "Final IP Record", "iconKey": "auth-server", "badge": "142.250.190.46" }], "responseBadge": "142.250.190.46" }
+2. "cache_ttl": Live Key-Value Cache card with animated circular + linear TTL countdown (HIT -> DECAY -> EXPIRED/REFRESH).
+   "visualizerData": { "cacheTitle": "DNS EDGE CACHE", "cacheKey": "google.com", "cacheValue": "142.250.190.46", "iconKey": "redis", "refreshIconKey": "auth-server", "initialTtlSec": 300, "midTtlSec": 120, "hitLatency": "2ms", "refreshSource": "Auth Nameserver" }
+3. "stat_counter": Rolling counter + dot-matrix scale grid + impact rows. Include explicit semantic "statusBadge" & "statusTone" ("ok"|"warn"|"danger"|"info") matching the real outcome (e.g., "FAIL-OPEN ACTIVE · TRAFFIC ALLOWED" when failing open, not generic peak labels).
    "visualizerData": { "matrixTitle": "FAILED CHECKOUTS", "startValue": 0, "endValue": 900000, "valuePrefix": "", "valueSuffix": "FAILED REQUESTS", "highlightDots": 50, "totalDots": 500, "gridLabel": "50 ORANGE = CAPACITY · 450 DIM = DROPPED", "statusBadge": "THRESHOLD HIT", "statusTone": "danger", "impactRows": [{ "title": "user_42 · GET /api/pay", "subtitle": "Queue saturated at peak", "status": "danger", "badge": "503 FAIL" }] }
-2. "resource_gauge": RESERVE ONLY for scenes showing actual CPU/RAM/DB overload spikes & recovery (NOT general intro/overview scenes). Set "statusBadge", "statusTone", and "fixBadge" explicitly (e.g. for Fail-Open: "statusBadge": "FAIL-OPEN", "statusTone": "warn", "fixBadge": "FAIL-OPEN ACTIVE · TRAFFIC ALLOWED", "recovers": true).
+4. "resource_gauge": RESERVE ONLY for scenes showing actual CPU/RAM/DB overload spikes & recovery (NOT general intro/overview scenes). Set "statusBadge", "statusTone", and "fixBadge" explicitly (e.g. for Fail-Open: "statusBadge": "FAIL-OPEN", "statusTone": "warn", "fixBadge": "FAIL-OPEN ACTIVE · TRAFFIC ALLOWED", "recovers": true).
    "visualizerData": { "nodeTitle": "Auth Postgres DB", "nodeSubtitle": "Primary Write Node", "unit": "QPS", "baselinePct": 12, "spikePct": 100, "recoveredPct": 14, "baselineMetric": "450 QPS", "spikeMetric": "10,000 QPS", "recoveredMetric": "1,600 QPS", "fixLabel": "Token Bucket Shield Active", "fixBadge": "PROTECTED", "statusBadge": "STABILIZED", "statusTone": "ok", "recovers": true }
-3. "live_data_table": Monospace SQL / Spreadsheet table OR Redis key/counter state rows with cell highlights, strikethrough & metric/TTL transitions (great for intro/overview architecture tables too).
+5. "live_data_table": Monospace SQL / Spreadsheet table OR Redis key/counter state rows with cell highlights, strikethrough & metric/TTL transitions (great for intro/overview architecture tables too).
    "visualizerData": { "tableTitle": "redis_rate_limits", "columns": ["key", "count", "limit", "ttl"], "rows": [{ "cells": ["otp:+9198765", "3", "5", "60s"], "highlight": true }, { "cells": ["otp:+9198765", "6", "5", "42s"], "strike": true, "refArrow": "429 BLOCKED" }], "metricBefore": "USAGE: 3 / 5", "metricAfter": "RESET IN 42s" }
-4. "node_cluster": RESERVE STRICTLY ONLY for deployment, rollout, or traffic-routing topics (Blue-Green deploy, Canary rollout, Rolling deploy, Load Balancing) ("rolling_rack" | "blue_green" | "canary_grid"). NEVER use "node_cluster" for Redis counters, OTP limits, token buckets, or session TTLs — use "code_inspector" or "live_data_table" instead!
+6. "node_cluster": RESERVE STRICTLY ONLY for deployment, rollout, or traffic-routing topics (Blue-Green deploy, Canary rollout, Rolling deploy, Load Balancing) ("rolling_rack" | "blue_green" | "canary_grid"). NEVER use "node_cluster" for Redis counters, OTP limits, token buckets, or session TTLs — use "code_inspector" or "live_data_table" instead!
    "visualizerData": { "variant": "blue_green", "clusterTitle": "Prod Gateway", "oldLabel": "BLUE v1", "newLabel": "GREEN v2", "nodeCount": 8 }
-5. "bar_comparison": Before-vs-After vertical bar chart with explicit "metricTitle" and topic-accurate units ("beforeUnit", "afterUnit", "beforeDisplay", "afterDisplay" — e.g., "10 min" vs "30 sec", "800ms" vs "50ms", "17K/s" vs "1.3K/s", never generic mismatched units).
+7. "bar_comparison": Before-vs-After vertical bar chart ONLY for genuine numeric speed/size/load comparisons with explicit "metricTitle" and topic-accurate units ("beforeUnit", "afterUnit", "beforeDisplay", "afterDisplay" — e.g., "10 min" vs "30 sec", "800ms" vs "50ms", "17K/s" vs "1.3K/s").
    "visualizerData": { "metricTitle": "QUERY LATENCY", "beforeLabel": "Full Scan", "beforeValue": 800, "beforeUnit": "ms", "beforeDisplay": "800ms", "afterLabel": "B-Tree Index", "afterValue": 50, "afterUnit": "ms", "afterDisplay": "50ms", "multiplierBadge": "16x FASTER" }
-6. "code_inspector": Dark terminal/JSON/Lua/Redis inspector with syntax-highlighted key/count/TTL state lines (IDEAL for Redis rate-limit buckets, OTP counters, session state, or API handlers).
+8. "code_inspector": Dark terminal/JSON/Lua/Redis inspector with syntax-highlighted key/count/TTL state lines (IDEAL for Redis rate-limit buckets, OTP counters, session state, or API handlers).
    "visualizerData": { "filename": "redis_otp_guard.json", "lines": ["otp:+9198765 -> { count: 3, limit: 5, ttl: \"60s\" }", "REDIS.INCR(\"otp:+9198765\") -> 6", "IF count > 5 RETURN 429_TOO_MANY_REQUESTS"], "highlightLine": 0, "statusBadge": "429 BLOCKED", "statusTone": "danger" }
-7. "interview_dialogue": Sequential Interviewer vs Candidate pushback chat bubbles.
+9. "interview_dialogue": Sequential Interviewer vs Candidate pushback chat bubbles.
    "visualizerData": { "interviewerName": "INTERVIEWER", "interviewerText": "10,000 req/sec aayi toh server kaise bachaoge?", "candidateName": "NAIVE FIX", "candidateText": "Har request pe ek naya OS thread spin kar denge!", "verdictBadge": "TRAP! OOM CRASH AT 10K THREADS", "verdictTone": "danger" }
-8. "kinetic_recap": ALWAYS populate "steps" with exactly 3 concise rows ("01", "02", "03") so the vertical frame stays balanced + ONE Instagram-native Save/Follow CTA banner ("FOLLOW ${brand.upper}" — never "SUBSCRIBE").
+10. "kinetic_recap": ALWAYS populate "steps" with exactly 3 concise rows ("01", "02", "03") so the vertical frame stays balanced + ONE Instagram-native Save/Follow CTA banner ("FOLLOW ${brand.upper}" — never "SUBSCRIBE"). Keep final scene <= 10-12s.
    "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }, { "number": "02", "title": "Redis INCR + EXPIRE", "subtitle": "Atomic counter per key", "badge": "TTL 60s" }, { "number": "03", "title": "Fail-Open Fallback", "subtitle": "Allows traffic on cache drop", "badge": "RESILIENT" }], "ctaLabel": "FOLLOW ${brand.upper}", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
 
 STRICT JSON OUTPUT RULES:
