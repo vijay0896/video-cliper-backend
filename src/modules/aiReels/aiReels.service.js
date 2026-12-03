@@ -21,6 +21,7 @@ import {
 } from './aiReels.prompts.js';
 import {
   createAiReelsClients,
+  isCodeChallengeRequest,
   normalizeIsometricStoryboard,
   normalizeStoryboardScenes,
 } from './aiReels.utils.js';
@@ -55,17 +56,16 @@ export class AiReelsService {
     customApiKey
   ) {
     const { ai } = createAiReelsClients(customApiKey);
-    const effectiveDur =
-      mode === AI_REELS_MODES.CODE_CHALLENGE || animationStyle === AI_REELS_MODES.CODE_CHALLENGE
-        ? Math.min(20, Math.max(15, durationSeconds || 18))
-        : durationSeconds;
+    const isChallenge = isCodeChallengeRequest({ mode, animationStyle, topic });
+    const effectiveMode = isChallenge ? AI_REELS_MODES.CODE_CHALLENGE : mode;
+    const effectiveDur = isChallenge ? Math.min(20, Math.max(15, durationSeconds || 18)) : durationSeconds;
     const prompt = buildScriptWriterPrompt({
       topic,
       durationSeconds: effectiveDur,
       language,
       tone,
-      mode,
-      animationStyle,
+      mode: effectiveMode,
+      animationStyle: isChallenge ? AI_REELS_MODES.CODE_CHALLENGE : animationStyle,
       brandHandle,
     });
 
@@ -105,7 +105,8 @@ export class AiReelsService {
     const { ai } = createAiReelsClients(customApiKey);
     const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
     const isCodeChallenge =
-      mode === AI_REELS_MODES.CODE_CHALLENGE || animationStyle === AI_REELS_MODES.CODE_CHALLENGE;
+      !is3D && isCodeChallengeRequest({ mode, animationStyle, visualStyle, script });
+    const effectiveMode = isCodeChallenge ? AI_REELS_MODES.CODE_CHALLENGE : mode;
     const prompt = is3D
       ? buildIsometricStoryboardPrompt({
           script,
@@ -175,21 +176,21 @@ export class AiReelsService {
     return {
       title: String(parsedTitle || (isCodeChallenge ? 'Code Output Challenge' : 'Tech Explainer Reel')).trim(),
       hookText: String(parsedHook || parsedTitle || '').trim(),
-      mode,
+      mode: effectiveMode,
       visualStyle,
       ...(isCodeChallenge
         ? {
             codeChallenge: {
               hookText: String(parsed?.codeChallenge?.hookText || parsedHook || '95% of you will fail here').trim(),
-              language: String(parsed?.codeChallenge?.language || 'javascript').trim(),
+              language: String(parsed?.codeChallenge?.language || 'python').trim(),
               codeLines: Array.isArray(parsed?.codeChallenge?.codeLines) && parsed.codeChallenge.codeLines.length > 0
                 ? parsed.codeChallenge.codeLines.slice(0, 8).map((l) => String(l))
-                : ["console.log(1 + '2' + 3);"],
+                : ["a = '5'", 'b = 3', 'print(a * b)'],
               options: Array.isArray(parsed?.codeChallenge?.options) && parsed.codeChallenge.options.length > 0
                 ? parsed.codeChallenge.options.slice(0, 4).map((o) => String(o))
-                : ['A. 123', 'B. 6', 'C. 33', 'D. Error'],
-              correctOption: String(parsed?.codeChallenge?.correctOption || 'A').trim(),
-              revealAnswer: Boolean(parsed?.codeChallenge?.revealAnswer),
+                : ['A. 15', 'B. 555', 'C. 5555', 'D. Error'],
+              ctaText: String(parsed?.codeChallenge?.ctaText || 'COMMENT A, B, C OR D').trim(),
+              revealAnswer: false,
             },
           }
         : {}),
@@ -313,6 +314,16 @@ export class AiReelsService {
 
     const tempFilesToClean = [];
     const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
+    const isChallenge =
+      !is3D &&
+      isCodeChallengeRequest({
+        mode,
+        animationStyle,
+        visualStyle,
+        script: script || (Array.isArray(providedScenes) ? providedScenes.map((s) => s.narration).join(' ') : ''),
+        codeChallenge: providedCodeChallenge,
+      });
+    const effectiveMode = isChallenge ? AI_REELS_MODES.CODE_CHALLENGE : mode;
 
     try {
       this.updateJob(jobId, { status: 'processing', progress: 5 });
@@ -320,11 +331,11 @@ export class AiReelsService {
       // 1. Plan Storyboard JSON via Gemini Text (if user did not supply pre-edited scenes)
       let scenes = [];
       let worldMap = providedWorldMap || null;
-      let codeChallenge = providedCodeChallenge || null;
-      let reelTitle = providedTitle || (is3D ? '3D Isometric Explainer Reel' : 'Tech Explainer Reel');
+      let codeChallenge = providedCodeChallenge ? { ...providedCodeChallenge, revealAnswer: false } : null;
+      let reelTitle = providedTitle || (is3D ? '3D Isometric Explainer Reel' : isChallenge ? 'Code Output Challenge' : 'Tech Explainer Reel');
       let hookText = providedHook || '';
 
-      if (Array.isArray(providedScenes) && providedScenes.length > 0) {
+      if (Array.isArray(providedScenes) && providedScenes.length > 0 && (!isChallenge || Boolean(codeChallenge))) {
         if (is3D) {
           const normalized3D = normalizeIsometricStoryboard({
             rawScenes: providedScenes,
@@ -338,14 +349,28 @@ export class AiReelsService {
           scenes = normalizeStoryboardScenes(providedScenes, durationSeconds, brandHandle);
         }
       } else {
+        const challengeScript =
+          script ||
+          (Array.isArray(providedScenes) ? providedScenes.map((s) => s.narration).join(' ') : '');
         this.addLog(
           jobId,
           is3D
             ? 'Planning 3D Isometric World Map & camera diorama with Gemini...'
-            : 'Planning scenes & animated diagrams with Gemini...'
+            : isChallenge
+              ? 'Planning single-screen Code Challenge Quiz with Gemini...'
+              : 'Planning scenes & animated diagrams with Gemini...'
         );
         const planned = await this.createStoryboard(
-          { script, durationSeconds, mode, animationStyle, visualStyle, dioramaEnvironment, language, brandHandle },
+          {
+            script: challengeScript,
+            durationSeconds,
+            mode: effectiveMode,
+            animationStyle,
+            visualStyle,
+            dioramaEnvironment,
+            language,
+            brandHandle,
+          },
           customApiKey
         );
         scenes = planned.scenes;
@@ -416,7 +441,7 @@ export class AiReelsService {
       await renderExplainerReel({
         jobId,
         title: reelTitle,
-        mode: animationStyle === AI_REELS_MODES.CODE_CHALLENGE ? AI_REELS_MODES.CODE_CHALLENGE : mode,
+        mode: effectiveMode,
         scenes: hydratedScenes,
         visualStyle,
         dioramaEnvironment,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
+import { CodeChallengeReel } from './CodeChallengeReel.jsx';
 import { ExplainerVideo } from './ExplainerVideo.jsx';
 import { createMetadataCalculator } from './stagger.js';
 
@@ -73,17 +74,51 @@ const DEFAULT_PROPS = {
   ],
 };
 
+const DEFAULT_CODE_CHALLENGE_PROPS = {
+  codeChallenge: {
+    hookText: '95% of you will fail here',
+    language: 'python',
+    codeLines: ["a = '5'", 'b = 3', 'print(a * b)'],
+    options: ['A. 15', 'B. 555', 'C. 5555', 'D. Error'],
+    ctaText: 'COMMENT A, B, C OR D',
+    revealAnswer: false,
+  },
+  captions: true,
+  bgmUrl: null,
+  scenes: [
+    {
+      index: 1,
+      narration: '95% of you will fail here.',
+      durationSec: 16,
+      audioUrl: '',
+      wordTimings: [],
+    },
+  ],
+};
+
 export const RemotionRoot = () => {
   return (
-    <Composition
-      id="TechExplainer"
-      component={ExplainerVideo}
-      durationInFrames={150}
-      fps={FPS}
-      width={1080}
-      height={1920}
-      defaultProps={DEFAULT_PROPS}
-      calculateMetadata={createMetadataCalculator(DEFAULT_PROPS.scenes, FPS)}
-    />
+    <>
+      <Composition
+        id="TechExplainer"
+        component={ExplainerVideo}
+        durationInFrames={150}
+        fps={FPS}
+        width={1080}
+        height={1920}
+        defaultProps={DEFAULT_PROPS}
+        calculateMetadata={createMetadataCalculator(DEFAULT_PROPS.scenes, FPS)}
+      />
+      <Composition
+        id="CodeChallenge"
+        component={CodeChallengeReel}
+        durationInFrames={480}
+        fps={FPS}
+        width={1080}
+        height={1920}
+        defaultProps={DEFAULT_CODE_CHALLENGE_PROPS}
+        calculateMetadata={createMetadataCalculator(DEFAULT_CODE_CHALLENGE_PROPS.scenes, FPS)}
+      />
+    </>
   );
 };

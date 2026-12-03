@@ -44,6 +44,7 @@ export const codeChallengeSchema = z.object({
   language: z.string().trim().max(24).default('javascript'),
   codeLines: z.array(z.string().max(120)).min(1).max(10),
   options: z.array(z.string().trim().min(1).max(80)).min(2).max(4),
+  ctaText: z.string().trim().max(60).optional().default('COMMENT A, B, C OR D'),
   correctOption: z.string().trim().max(16).optional().default('A'),
   revealAnswer: z.boolean().optional().default(false),
 });

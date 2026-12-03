@@ -136,7 +136,8 @@ export const CodeChallengeReel = ({
     ? codeChallenge.options.slice(0, 4)
     : ['A. 123 and 33', 'B. 6 and 6', 'C. 123 and 123', 'D. Error'];
   const correctLetter = extractOptionLetter(codeChallenge.correctOption);
-  const revealAnswer = Boolean(codeChallenge.revealAnswer);
+  const revealAnswer = codeChallenge.revealAnswer === true;
+  const ctaText = String(codeChallenge.ctaText || 'COMMENT A, B, C OR D').trim();
 
   // Auto-fit monospace size cleanly inside 860px editor card
   const maxLineLen = Math.max(12, ...codeLines.map((l) => String(l || '').length));
@@ -154,14 +155,14 @@ export const CodeChallengeReel = ({
     config: { damping: 12, stiffness: 180 },
   });
 
-  // Beat 2 (~0.8s+): Code card entrance & line-by-line reveal
+  // Beat 2 (~0.4s+): Code card entrance & line-by-line reveal within first 3 seconds
   const cardSpring = spring({
-    frame: Math.max(0, frame - Math.round(fps * 0.45)),
+    frame: Math.max(0, frame - Math.round(fps * 0.3)),
     fps,
     config: { damping: 15, stiffness: 150 },
   });
-  const codeStartFrame = Math.round(fps * 0.9);
-  const lineStagger = Math.max(6, Math.round(fps * 0.45));
+  const codeStartFrame = Math.round(fps * 0.5);
+  const lineStagger = Math.max(5, Math.floor((fps * 2.3) / Math.max(1, codeLines.length)));
 
   // Beat 3: Options staggered 0.25s apart
   const optionsStartFrame = Math.min(
@@ -211,11 +212,11 @@ export const CodeChallengeReel = ({
         </Sequence>
       ))}
 
-      {/* Top Centered Brand Logo inside sleek pill badge for crisp contrast on #14161B */}
+      {/* Top Centered Brand Logo inside crisp rounded pill (top: 130px) */}
       <div
         style={{
           position: 'absolute',
-          top: 135,
+          top: 130,
           left: 0,
           right: 0,
           display: 'flex',
@@ -226,9 +227,8 @@ export const CodeChallengeReel = ({
       >
         <div
           style={{
-            height: 76,
-            padding: '12px 28px',
-            borderRadius: 999,
+            padding: '10px 24px',
+            borderRadius: 16,
             backgroundColor: '#FFFFFF',
             border: '1px solid rgba(255, 255, 255, 0.16)',
             boxShadow: '0 10px 30px rgba(0, 0, 0, 0.45)',
@@ -239,16 +239,16 @@ export const CodeChallengeReel = ({
         >
           <Img
             src={staticFile('assets/logo/logo.png')}
-            style={{ height: 52, width: 'auto', objectFit: 'contain' }}
+            style={{ height: 76, width: 'auto', objectFit: 'contain' }}
           />
         </div>
       </div>
 
-      {/* Beat 1: Orange Challenge Hook (top: 295px, left-aligned with 860px code card) */}
+      {/* Beat 1: Orange Challenge Hook (top: 280px, left: 110px) */}
       <div
         style={{
           position: 'absolute',
-          top: 295,
+          top: 280,
           left: 110,
           width: 860,
           zIndex: 20,
@@ -260,7 +260,7 @@ export const CodeChallengeReel = ({
         <div
           style={{
             fontFamily: FONT_DISPLAY,
-            fontSize: 54,
+            fontSize: 52,
             fontWeight: 700,
             lineHeight: 1.15,
             letterSpacing: '-0.02em',
@@ -271,16 +271,16 @@ export const CodeChallengeReel = ({
         </div>
       </div>
 
-      {/* Beat 2: Dark Syntax-Highlighted Code Block (top: 410px, width: 860px) */}
+      {/* Beat 2: Persistent Dark Code Box (top: 390px, width: 860px) */}
       <div
         style={{
           position: 'absolute',
-          top: 410,
+          top: 390,
           left: 110,
           width: 860,
           backgroundColor: '#22252C',
           borderRadius: 20,
-          padding: '44px 48px',
+          padding: '40px 44px',
           border: '1px solid rgba(255, 255, 255, 0.08)',
           boxShadow: '0 24px 54px rgba(0, 0, 0, 0.5)',
           boxSizing: 'border-box',
@@ -322,11 +322,11 @@ export const CodeChallengeReel = ({
         </div>
       </div>
 
-      {/* Beat 3: 4 Multiple-Choice Options (top: 890px, staggered 0.25s apart) */}
+      {/* Beat 3: 4 Multiple-Choice Options (top: 860px, staggered 0.25s apart) */}
       <div
         style={{
           position: 'absolute',
-          top: 890,
+          top: 860,
           left: 110,
           width: 860,
           display: 'flex',
@@ -393,7 +393,7 @@ export const CodeChallengeReel = ({
               color: '#F97316',
             }}
           >
-            <span>THINK FAST · COMMENT A, B, C OR D</span>
+            <span>{ctaText}</span>
             <span>{secondsLeft}s</span>
           </div>
           <div
@@ -418,7 +418,7 @@ export const CodeChallengeReel = ({
         </div>
       )}
 
-      {/* Subtle Bottom Captions at bottom: 200px (clear of Instagram UI) */}
+      {/* Subtle Bottom Captions at bottom: 205px (clear of Instagram UI) */}
       {captions && activeItem && (
         <WordCaptions
           wordTimings={activeItem.scene.wordTimings}
@@ -429,7 +429,7 @@ export const CodeChallengeReel = ({
             captionHighlight: '#F97316',
           }}
           position="bottom"
-          bottomOffset={200}
+          bottomOffset={205}
         />
       )}
     </AbsoluteFill>

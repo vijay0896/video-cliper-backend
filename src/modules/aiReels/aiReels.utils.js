@@ -24,6 +24,39 @@ const BANNED_PILL_TAGS = new Set(['FINIS', 'THE END', 'OUTRO', 'END', 'CONCLUSIO
 const DUMMY_ITEM_RE = /^(client request|https payload sent)$/i;
 
 /**
+ * Deterministically detects whether a request is a coding quiz / output challenge reel
+ * based on explicit mode/style flags or multiple-choice / quiz patterns in the topic or script.
+ * @param {object} [params]
+ * @returns {boolean}
+ */
+export const isCodeChallengeRequest = ({
+  mode,
+  animationStyle,
+  visualStyle,
+  topic = '',
+  script = '',
+  codeChallenge,
+} = {}) => {
+  if (
+    mode === 'code_challenge' ||
+    animationStyle === 'code_challenge' ||
+    visualStyle === 'code_challenge' ||
+    Boolean(codeChallenge)
+  ) {
+    return true;
+  }
+  const combined = `${topic}\n${script}`;
+  const hasMultipleChoice =
+    /\bA\s*[.):]\s*.+[\s\S]*\bB\s*[.):]\s*.+[\s\S]*\bC\s*[.):]\s*/i.test(combined) ||
+    /options?\s*[:\-]?\s*A\b.*B\b.*C\b/i.test(combined);
+  const hasChallengePhrase =
+    /(output\s+kya\s+(aayega|hoga)|will\s+fail\s+here|comment\s+(mein\s+)?(apna\s+)?(answer|a,\s*b,\s*c)|guess\s+the\s+output)/i.test(
+      combined
+    );
+  return hasMultipleChoice || hasChallengePhrase;
+};
+
+/**
  * Creates both v1 (text) and v1beta (Gemini TTS Interactions) GoogleGenAI clients.
  * @param {string} [customApiKey]
  * @returns {{ ai: GoogleGenAI, aiBeta: GoogleGenAI }}

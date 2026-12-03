@@ -252,10 +252,16 @@ export const renderExplainerReel = async ({
   onLog,
 }) => {
   const is3D = mode === AI_REELS_MODES.ISOMETRIC_3D;
+  const isCodeChallenge =
+    !is3D && (mode === AI_REELS_MODES.CODE_CHALLENGE || Boolean(codeChallenge));
   const cacheKey = is3D ? AI_REELS_MODES.ISOMETRIC_3D : AI_REELS_MODES.TECH_EXPLAINER;
   try {
     const serveUrl = await getOrCreateRemotionBundle(mode, onLog);
-    const compositionId = is3D ? 'IsometricExplainer' : 'TechExplainer';
+    const compositionId = is3D
+      ? 'IsometricExplainer'
+      : isCodeChallenge
+        ? 'CodeChallenge'
+        : 'TechExplainer';
     const theme = VISUAL_STYLES[visualStyle] || VISUAL_STYLES[DEFAULT_VISUAL_STYLE];
     const environment =
       DIORAMA_ENVIRONMENTS[dioramaEnvironment] || DIORAMA_ENVIRONMENTS.midnight_city;
@@ -289,19 +295,28 @@ export const renderExplainerReel = async ({
           whooshUrl,
           scenes: remotionScenes,
         }
-      : {
-          title: title || 'Tech Explainer Reel',
-          mode,
-          ...(codeChallenge ? { codeChallenge } : {}),
-          theme,
-          brandHandle: safeBrandHandle,
-          captions: Boolean(captions),
-          showProgressBar: Boolean(showProgressBar),
-          bgmUrl,
-          whooshUrl,
-          popUrl,
-          scenes: remotionScenes,
-        };
+      : isCodeChallenge
+        ? {
+            codeChallenge: {
+              ...(codeChallenge || {}),
+              revealAnswer: false,
+            },
+            captions: Boolean(captions),
+            bgmUrl,
+            scenes: remotionScenes,
+          }
+        : {
+            title: title || 'Tech Explainer Reel',
+            mode,
+            theme,
+            brandHandle: safeBrandHandle,
+            captions: Boolean(captions),
+            showProgressBar: Boolean(showProgressBar),
+            bgmUrl,
+            whooshUrl,
+            popUrl,
+            scenes: remotionScenes,
+          };
 
     const composition = await selectComposition({
       serveUrl,
@@ -312,7 +327,7 @@ export const renderExplainerReel = async ({
     if (onLog) {
       onLog(
         `Rendering ${composition.durationInFrames} frames (1080×1920 @ 30fps · ${
-          is3D ? '3D Isometric WebGL' : '2D Card Engine'
+          is3D ? '3D Isometric WebGL' : isCodeChallenge ? 'Code Challenge Quiz' : '2D Card Engine'
         }) via Remotion...`
       );
     }

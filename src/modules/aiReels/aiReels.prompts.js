@@ -135,7 +135,7 @@ export const buildCodeChallengeStoryboardPrompt = ({
   brandHandle,
 }) => {
   const parityRule = buildParityRule(language, brandHandle);
-  return `You are a Staff Engineer & Viral Content Director building a 9:16 Coding Output Challenge Reel (${durationSeconds}s).
+  return `You are a Staff Engineer & Viral Content Director building a SINGLE-SCREEN 9:16 Coding Output Challenge Reel (${durationSeconds}s).
 
 SCRIPT:
 """
@@ -150,18 +150,19 @@ OUTPUT STRICT JSON ONLY (no markdown fences):
   "hookText": "95% of you will fail here",
   "codeChallenge": {
     "hookText": "95% of you will fail here",
-    "language": "javascript",
+    "language": "python",
     "codeLines": [
-      "console.log(1 + '2' + 3);",
-      "console.log(1 + 2 + '3');"
+      "a = '5'",
+      "b = 3",
+      "print(a * b)"
     ],
     "options": [
-      "A. 123 and 33",
-      "B. 6 and 6",
-      "C. 123 and 123",
-      "D. SyntaxError"
+      "A. 15",
+      "B. 555",
+      "C. 5555",
+      "D. Error"
     ],
-    "correctOption": "A",
+    "ctaText": "COMMENT A, B, C OR D",
     "revealAnswer": false
   },
   "scenes": [
@@ -174,17 +175,18 @@ OUTPUT STRICT JSON ONLY (no markdown fences):
         "sceneType": "hook_card",
         "pillTag": "QUIZ",
         "headline": "95% of you will fail here",
-        "items": [{ "title": "Output Challenge", "subtitle": "Trace the snippet", "badge": "QUIZ", "accent": "amber", "icon": "code" }]
+        "items": [{ "title": "Code Challenge", "subtitle": "Comment A, B, C or D", "badge": "QUIZ", "accent": "amber", "icon": "code" }]
       }
     }
   ]
 }
 
-CRITICAL RULES:
-- Split the script cleanly into 3–4 short spoken scenes (totalling ~${Math.min(24, Math.max(15, durationSeconds))}s).
-- "codeChallenge.codeLines": 2 to 6 crisp, realistic lines of code (max 34 chars per line so it fits a 48px monospace editor card cleanly).
+CRITICAL NO-SPOILER & SINGLE-SCREEN RULES:
+- Split the spoken script cleanly into 3–4 short voiceover segments (totalling ~${Math.min(24, Math.max(15, durationSeconds))}s).
+- "codeChallenge.codeLines": 2 to 6 crisp, realistic lines of code (max 34 chars per line) extracted directly from the script/topic.
 - "codeChallenge.options": ALWAYS exactly 4 options prefixed with "A. ", "B. ", "C. ", "D. ".
-- "codeChallenge.revealAnswer": ALWAYS false by default so viewers comment their answer.`;
+- STRICT NO-SPOILER RULE: NEVER reveal, hint, or print the evaluated answer anywhere in "hookText", "codeLines", "ctaText", or "scenes[].narration" / "ttsText".
+- "codeChallenge.revealAnswer": ALWAYS false.`;
 };
 
 /**
