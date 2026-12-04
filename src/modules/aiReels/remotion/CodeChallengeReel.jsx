@@ -2,21 +2,21 @@ import React, { useMemo } from 'react';
 import {
   AbsoluteFill,
   Audio,
-  Img,
   Sequence,
   interpolate,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
 import { WordCaptions } from './components/WordCaptions.jsx';
 import { getSceneDurationFrames } from './stagger.js';
 
-const FONT_DISPLAY = "'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+const FONT_DISPLAY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
+const FONT_MONO = "'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
-const CODE_KEYWORDS = new Set([
+const GOOGLE_FONTS_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');`;
+
+const CODE_FUNCTIONS = new Set([
   'console',
   'log',
   'warn',
@@ -47,38 +47,72 @@ const CODE_KEYWORDS = new Set([
   'Object',
   'JSON',
   'Math',
-  'true',
-  'false',
-  'null',
-  'undefined',
-  'None',
-  'True',
-  'False',
 ]);
 
+const LANGUAGE_FILENAMES = {
+  python: 'main.py',
+  py: 'main.py',
+  javascript: 'index.js',
+  js: 'index.js',
+  typescript: 'app.ts',
+  ts: 'app.ts',
+  java: 'Main.java',
+  cpp: 'main.cpp',
+  c: 'main.c',
+  go: 'main.go',
+  rust: 'main.rs',
+  sql: 'query.sql',
+};
+
+const resolveEditorFilename = (language = 'python') => {
+  const key = String(language || 'python').trim().toLowerCase();
+  return LANGUAGE_FILENAMES[key] || 'main.py';
+};
+
 /**
- * Tokenizes a single line of code into VS Code-style colored spans.
+ * Splits a hook headline into crisp off-white lead text + vibrant orange punch phrase.
+ * @param {string} text
+ * @returns {{ lead: string, punch: string }}
+ */
+const splitTwoToneHook = (text) => {
+  const raw = String(text || '90% of Python devs fail this!').trim();
+  const words = raw.split(/\s+/);
+  if (words.length <= 2) {
+    return { lead: '', punch: raw };
+  }
+  const splitIdx = Math.max(1, words.length - 2);
+  return {
+    lead: `${words.slice(0, splitIdx).join(' ')} `,
+    punch: words.slice(splitIdx).join(' '),
+  };
+};
+
+/**
+ * Tokenizes a single line of code into refined studio IDE syntax colors:
+ * Variables #F1F5F9, Operators #38BDF8, Numbers #FBBF24, Strings #4ADE80, Brackets #94A3B8, Functions #C084FC.
  * @param {string} line
  * @returns {Array<{ text: string, color: string }>}
  */
 const tokenizeCodeLine = (line) => {
   const tokens = [];
-  const regex = /('(?:\\.|[^'])*'|"(?:\\.|[^"])*"|`(?:\\.|[^`])*`|\b\d+(?:\.\d+)?\b|[()[\]{}]|[A-Za-z_$][A-Za-z0-9_$]*|\s+|.)/g;
+  const regex = /('(?:\\.|[^'])*'|"(?:\\.|[^"])*"|`(?:\\.|[^`])*`|\b\d+(?:\.\d+)?\b|[()[\]{}]|==|!=|<=|>=|=>|[=+\-*/%<>:]|[A-Za-z_$][A-Za-z0-9_$]*|\s+|.)/g;
   let match;
   while ((match = regex.exec(String(line || ''))) !== null) {
     const val = match[0];
-    let color = '#CBD5E1';
+    let color = '#F1F5F9';
     if (/^['"`]/.test(val)) {
       color = '#4ADE80';
     } else if (/^\d/.test(val)) {
-      color = '#22D3EE';
+      color = '#FBBF24';
     } else if (/^[()[\]{}]$/.test(val)) {
-      color = '#FACC15';
-    } else if (CODE_KEYWORDS.has(val)) {
+      color = '#94A3B8';
+    } else if (/^(==|!=|<=|>=|=>|[=+\-*/%<>:])$/.test(val)) {
       color = '#38BDF8';
+    } else if (CODE_FUNCTIONS.has(val)) {
+      color = '#C084FC';
     } else if (/^[A-Za-z_$]/.test(val)) {
       const nextChar = line[match.index + val.length];
-      color = nextChar === '(' ? '#38BDF8' : '#CBD5E1';
+      color = nextChar === '(' ? '#C084FC' : '#F1F5F9';
     }
     tokens.push({ text: val, color });
   }
@@ -96,11 +130,137 @@ const extractOptionLetter = (val) => {
 };
 
 /**
- * Minimalist dark-mode 9:16 Coding Quiz / Output Challenge Reel (`code_challenge`).
+ * Flattens global word timings across `scenes` (or uses pre-flattened `wordTimings` prop).
+ * @param {Array<object>} timeline
+ * @param {Array<object>} propWordTimings
+ * @param {number} fps
+ * @returns {Array<{ word: string, clean: string, startSec: number, endSec: number }>}
+ */
+const resolveGlobalWordTimings = (timeline, propWordTimings, fps) => {
+  if (Array.isArray(propWordTimings) && propWordTimings.length > 0) {
+    return propWordTimings.map((w) => ({
+      word: String(w?.word || ''),
+      clean: String(w?.word || '').replace(/[^A-Za-z0-9]/g, '').toLowerCase(),
+      startSec: Number(w?.startSec) || 0,
+      endSec: Number(w?.endSec) || Number(w?.startSec) || 0,
+    }));
+  }
+  const flattened = [];
+  for (const item of timeline) {
+    const offsetSec = item.startFrame / fps;
+    const timings = Array.isArray(item?.scene?.wordTimings) ? item.scene.wordTimings : [];
+    for (const w of timings) {
+      const startSec = offsetSec + (Number(w?.startSec) || 0);
+      const endSec = offsetSec + (Number(w?.endSec) || Number(w?.startSec) || 0);
+      flattened.push({
+        word: String(w?.word || ''),
+        clean: String(w?.word || '').replace(/[^A-Za-z0-9]/g, '').toLowerCase(),
+        startSec,
+        endSec,
+      });
+    }
+  }
+  return flattened;
+};
+
+/**
+ * Computes exact spoken-audio timing markers from `wordTimings`:
+ * - `codeStartSec`: first word after opening hook (e.g. "dekho" / "a" around 6.0s)
+ * - `codeEndSec`: question transition word (e.g. "output" / "kya" around 13.5s)
+ * - `optionCalloutSecs`: exact `[A, B, C, D]` spoken start seconds in `"A, B, C, ya D?"`
+ * - `countdownStartSec`: immediately after `"D"` finishes
+ */
+const resolveChallengeTimingMarkers = (wordTimings, timeline, totalSec, fps, optionCount = 4) => {
+  const safeTotal = Math.max(8, totalSec);
+
+  // 1. Detect codeStartSec (after opening hook)
+  let codeStartSec = null;
+  const hookEndIdx = wordTimings.findIndex(
+    (w, idx) =>
+      w.startSec >= 1.8 &&
+      w.startSec <= safeTotal * 0.45 &&
+      /^(dekho|code|snippet|dhyan|line|variable|list|a|x|arr|nums)$/.test(w.clean) &&
+      idx > 2
+  );
+  if (hookEndIdx !== -1) {
+    codeStartSec = wordTimings[hookEndIdx].startSec;
+  } else if (timeline.length >= 2) {
+    const s2Start = timeline[1].startFrame / fps;
+    if (s2Start >= 2.0 && s2Start <= safeTotal * 0.48) {
+      codeStartSec = s2Start;
+    }
+  }
+  if (codeStartSec === null) {
+    codeStartSec = Math.min(6.0, safeTotal * 0.28);
+  }
+
+  // 2. Detect codeEndSec (question transition: "output" / "kya" / "batao" / "options")
+  let codeEndSec = null;
+  const qWord = wordTimings.find(
+    (w) =>
+      w.startSec >= codeStartSec + 2.0 &&
+      w.startSec <= safeTotal - 3.0 &&
+      /^(output|kya|batao|answer|options|option|guess)$/.test(w.clean)
+  );
+  if (qWord) {
+    codeEndSec = qWord.startSec;
+  } else if (timeline.length >= 3) {
+    const lastSceneStart = timeline[timeline.length - 1].startFrame / fps;
+    if (lastSceneStart > codeStartSec + 2.0 && lastSceneStart < safeTotal - 2.5) {
+      codeEndSec = lastSceneStart;
+    }
+  }
+  if (codeEndSec === null) {
+    codeEndSec = Math.max(codeStartSec + 3.0, safeTotal - 6.0);
+  }
+
+  // 3. Detect exact spoken timestamps for "A", "B", "C", "D" in the final question
+  const foundMap = {};
+  for (let i = wordTimings.length - 1; i >= 0; i -= 1) {
+    const w = wordTimings[i];
+    if (w.startSec < codeEndSec - 0.5) break;
+    if (/^[abcd]$/.test(w.clean) && foundMap[w.clean] === undefined) {
+      foundMap[w.clean] = w.startSec;
+    }
+  }
+
+  const letters = ['a', 'b', 'c', 'd'].slice(0, optionCount);
+  const hasCluster =
+    Object.keys(foundMap).length >= 2 &&
+    (foundMap.a !== undefined || foundMap.b !== undefined || foundMap.d !== undefined);
+
+  let optionCalloutSecs = [];
+  if (hasCluster) {
+    const anchorStart =
+      foundMap.a ??
+      (foundMap.b !== undefined ? foundMap.b - 0.35 : codeEndSec + 0.9);
+    optionCalloutSecs = letters.map((lt, idx) => {
+      if (foundMap[lt] !== undefined) return foundMap[lt];
+      return anchorStart + idx * 0.35;
+    });
+  } else {
+    const fallbackStart = Math.min(safeTotal - 4.5, codeEndSec + 0.9);
+    optionCalloutSecs = letters.map((_, idx) => fallbackStart + idx * 0.35);
+  }
+
+  const lastCalloutSec = optionCalloutSecs[optionCalloutSecs.length - 1] ?? codeEndSec + 2.0;
+  const countdownStartSec = Math.min(safeTotal - 1.5, lastCalloutSec + 0.4);
+
+  return {
+    codeStartSec,
+    codeEndSec,
+    optionCalloutSecs,
+    countdownStartSec,
+  };
+};
+
+/**
+ * Agency-grade dark studio 9:16 Coding Quiz / Output Challenge Reel (`code_challenge`).
  */
 export const CodeChallengeReel = ({
   codeChallenge = {},
   scenes = [],
+  wordTimings = [],
   captions = true,
   bgmUrl = null,
 }) => {
@@ -122,84 +282,148 @@ export const CodeChallengeReel = ({
     [timeline, fps]
   );
 
-  // Resolve active scene for synced bottom captions
   const activeItem =
     timeline.find((it) => frame >= it.startFrame && frame < it.startFrame + it.durationFrames) ||
     timeline[timeline.length - 1];
   const activeLocalFrame = activeItem ? Math.max(0, frame - activeItem.startFrame) : frame;
 
-  const hookText = codeChallenge.hookText || '95% of you will fail here';
+  const hookText = codeChallenge.hookText || '90% of Python devs fail this!';
+  const { lead: hookLead, punch: hookPunch } = splitTwoToneHook(hookText);
+  const langLabel = String(codeChallenge.language || 'PYTHON').trim().toUpperCase();
+  const editorFilename = resolveEditorFilename(codeChallenge.language);
+
   const codeLines = Array.isArray(codeChallenge.codeLines) && codeChallenge.codeLines.length > 0
     ? codeChallenge.codeLines.slice(0, 8)
-    : ["console.log(1 + '2' + 3);", "console.log(1 + 2 + '3');"];
+    : ["a = '5'", 'b = 3', 'print(a * b)'];
   const options = Array.isArray(codeChallenge.options) && codeChallenge.options.length > 0
     ? codeChallenge.options.slice(0, 4)
-    : ['A. 123 and 33', 'B. 6 and 6', 'C. 123 and 123', 'D. Error'];
-  const correctLetter = extractOptionLetter(codeChallenge.correctOption);
-  const revealAnswer = codeChallenge.revealAnswer === true;
-  const ctaText = String(codeChallenge.ctaText || 'COMMENT A, B, C OR D').trim();
+    : ['A. 15', 'B. 555', 'C. 5555', 'D. Error'];
 
-  // Auto-fit monospace size cleanly inside 860px editor card
   const maxLineLen = Math.max(12, ...codeLines.map((l) => String(l || '').length));
   const codeFontSize =
-    codeLines.length >= 6 || maxLineLen > 28
-      ? 34
-      : codeLines.length >= 4 || maxLineLen > 22
-        ? 40
-        : 48;
+    codeLines.length >= 7 || maxLineLen > 30
+      ? 30
+      : codeLines.length >= 5 || maxLineLen > 24
+        ? 34
+        : 38;
+  const codeLineHeight = 1.72;
+  const rowStepPx = Math.round(codeFontSize * codeLineHeight) + 14;
 
-  // Beat 1 (0.0s - 1.5s): Hook pop
+  // Beat 1: Hook pop
   const hookSpring = spring({
     frame,
     fps,
-    config: { damping: 12, stiffness: 180 },
+    config: { damping: 14, stiffness: 175 },
   });
 
-  // Beat 2 (~0.4s+): Code card entrance & line-by-line reveal within first 3 seconds
+  // Beat 2: IDE card reveal + line-by-line code entrance during opening hook
   const cardSpring = spring({
-    frame: Math.max(0, frame - Math.round(fps * 0.3)),
+    frame: Math.max(0, frame - Math.round(fps * 0.2)),
     fps,
-    config: { damping: 15, stiffness: 150 },
+    config: { damping: 16, stiffness: 150 },
   });
-  const codeStartFrame = Math.round(fps * 0.5);
-  const lineStagger = Math.max(5, Math.floor((fps * 2.3) / Math.max(1, codeLines.length)));
+  const codeStartFrame = Math.round(fps * 0.35);
+  const lineStagger = Math.max(4, Math.floor((fps * 1.6) / Math.max(1, codeLines.length)));
 
-  // Beat 3: Options staggered 0.25s apart
-  const optionsStartFrame = Math.min(
-    Math.round(totalFrames * 0.42),
-    codeStartFrame + codeLines.length * lineStagger + Math.round(fps * 0.35)
+  // Word-timing-driven synchronization
+  const totalSec = totalFrames / fps;
+  const currentSec = frame / fps;
+  const globalWordTimings = useMemo(
+    () => resolveGlobalWordTimings(timeline, wordTimings, fps),
+    [timeline, wordTimings, fps]
   );
-  const optionStagger = Math.max(6, Math.round(fps * 0.25));
+  const { codeStartSec, codeEndSec, optionCalloutSecs, countdownStartSec } = useMemo(
+    () => resolveChallengeTimingMarkers(globalWordTimings, timeline, totalSec, fps, options.length),
+    [globalWordTimings, timeline, totalSec, fps, options.length]
+  );
 
-  // Beat 4: 5s countdown bar at the end + optional final 1.5s answer highlight
-  const countdownDurationFrames = Math.min(Math.round(fps * 5), Math.round(totalFrames * 0.4));
-  const countdownStartFrame = Math.max(
-    optionsStartFrame + options.length * optionStagger,
-    totalFrames - countdownDurationFrames
+  // IDE Sliding Active-Line Highlight strictly between codeStartSec and codeEndSec
+  const codeStartFrameSync = Math.round(codeStartSec * fps);
+  const codeEndFrameSync = Math.round(codeEndSec * fps);
+  const codeSpanSec = Math.max(0.5, codeEndSec - codeStartSec);
+  const targetLineIdx =
+    currentSec < codeStartSec
+      ? 0
+      : currentSec >= codeEndSec
+        ? codeLines.length - 1
+        : Math.min(
+            codeLines.length - 1,
+            Math.floor(((currentSec - codeStartSec) / codeSpanSec) * codeLines.length)
+          );
+
+  const smoothLineIndex = spring({
+    frame: Math.max(0, frame - codeStartFrameSync),
+    fps,
+    from: 0,
+    to: targetLineIdx,
+    config: { damping: 18, stiffness: 145 },
+  });
+  const spotlightOpacity =
+    frame < codeStartFrameSync
+      ? 0
+      : frame < codeEndFrameSync
+        ? interpolate(frame, [codeStartFrameSync, codeStartFrameSync + 5], [0, 1], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          })
+        : interpolate(frame, [codeEndFrameSync, codeEndFrameSync + 8], [1, 0], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          });
+
+  // Option Cards stagger into view right at codeEndSec ("Output kya aayega")
+  const optionStagger = Math.max(3, Math.round(fps * 0.12));
+  const revealDoneFrame = codeStartFrame + codeLines.length * lineStagger;
+  const optionsStartFrame = Math.max(codeEndFrameSync - Math.round(fps * 0.15), revealDoneFrame);
+
+  // 0.35s neutral silver-white border pulse synced to exact spoken "A", "B", "C", "D" timestamps
+  const activeScanIdx = optionCalloutSecs.findIndex(
+    (startSec) => currentSec >= startSec && currentSec <= startSec + 0.35
   );
+
+  // Final 3s -> 0s countdown starts immediately after "D?" finishes
+  const countdownStartFrame = Math.round(countdownStartSec * fps);
   const countdownProgress = interpolate(
     frame,
     [countdownStartFrame, totalFrames],
     [1, 0],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
-  const secondsLeft = Math.max(
-    0,
-    Math.ceil(countdownProgress * (countdownDurationFrames / fps))
-  );
-  const countdownVisible = frame >= countdownStartFrame - Math.round(fps * 0.2);
-
-  const revealStartFrame = totalFrames - Math.round(fps * 1.5);
-  const isRevealActive = revealAnswer && Boolean(correctLetter) && frame >= revealStartFrame;
+  const secondsLeft = Math.max(0, Math.ceil(countdownProgress * 3));
+  const countdownVisible = frame >= countdownStartFrame;
 
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: '#14161B',
+        backgroundColor: '#0D0F14',
         fontFamily: FONT_DISPLAY,
         overflow: 'hidden',
       }}
     >
+      <style>{GOOGLE_FONTS_CSS}</style>
+
+      {/* Subtle 24px dot-grid texture */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.03) 1.5px, transparent 1.5px)',
+          backgroundSize: '24px 24px',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Top-center ambient orange glow */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'radial-gradient(circle at 50% 34%, rgba(249, 115, 22, 0.08) 0%, rgba(13, 15, 20, 0) 62%)',
+          pointerEvents: 'none',
+        }}
+      />
+
       {bgmUrl ? <Audio src={bgmUrl} loop volume={0.06} onError={() => {}} /> : null}
 
       {timeline.map(({ scene, startFrame, durationFrames }, idx) => (
@@ -212,11 +436,11 @@ export const CodeChallengeReel = ({
         </Sequence>
       ))}
 
-      {/* Top Centered Brand Logo inside crisp rounded pill (top: 130px) */}
+      {/* Top Brand Handle inside subtle hairline pill (top: 118px) */}
       <div
         style={{
           position: 'absolute',
-          top: 130,
+          top: 118,
           left: 0,
           right: 0,
           display: 'flex',
@@ -227,147 +451,280 @@ export const CodeChallengeReel = ({
       >
         <div
           style={{
-            padding: '10px 24px',
-            borderRadius: 16,
-            backgroundColor: '#FFFFFF',
-            border: '1px solid rgba(255, 255, 255, 0.16)',
-            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.45)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            padding: '8px 20px',
+            borderRadius: 999,
+            backgroundColor: 'rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(255, 255, 255, 0.07)',
+            fontFamily: FONT_MONO,
+            fontSize: 27,
+            fontWeight: 500,
+            letterSpacing: '0.03em',
           }}
         >
-          <Img
-            src={staticFile('assets/logo/logo.png')}
-            style={{ height: 76, width: 'auto', objectFit: 'contain' }}
-          />
+          <span style={{ color: '#94A3B8' }}>@traced</span>
+          <span style={{ color: '#F97316' }}>.system</span>
         </div>
       </div>
 
-      {/* Beat 1: Orange Challenge Hook (top: 280px, left: 110px) */}
+      {/* Main Centered Studio Column (padding: 0 110px -> width: 860px) */}
       <div
         style={{
           position: 'absolute',
-          top: 280,
+          top: 225,
           left: 110,
           width: 860,
-          zIndex: 20,
-          opacity: hookSpring,
-          transform: `translateY(${interpolate(hookSpring, [0, 1], [18, 0])}px) scale(${0.94 + hookSpring * 0.06})`,
-          transformOrigin: 'left center',
+          display: 'flex',
+          flexDirection: 'column',
+          zIndex: 18,
         }}
       >
+        {/* Two-Tone Editorial Hook Hierarchy */}
         <div
           style={{
-            fontFamily: FONT_DISPLAY,
-            fontSize: 52,
-            fontWeight: 700,
-            lineHeight: 1.15,
-            letterSpacing: '-0.02em',
-            color: '#F97316',
+            marginBottom: 32,
+            opacity: hookSpring,
+            transform: `translateY(${interpolate(hookSpring, [0, 1], [16, 0])}px)`,
           }}
         >
-          {hookText}
-        </div>
-      </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              marginBottom: 12,
+              fontFamily: FONT_DISPLAY,
+              fontSize: 20,
+              fontWeight: 700,
+              letterSpacing: '0.12em',
+              color: '#94A3B8',
+              textTransform: 'uppercase',
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 999,
+                backgroundColor: '#F97316',
+              }}
+            />
+            <span>{langLabel} OUTPUT CHALLENGE</span>
+          </div>
 
-      {/* Beat 2: Persistent Dark Code Box (top: 390px, width: 860px) */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 390,
-          left: 110,
-          width: 860,
-          backgroundColor: '#22252C',
-          borderRadius: 20,
-          padding: '40px 44px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          boxShadow: '0 24px 54px rgba(0, 0, 0, 0.5)',
-          boxSizing: 'border-box',
-          zIndex: 18,
-          opacity: cardSpring,
-          transform: `translateY(${interpolate(cardSpring, [0, 1], [22, 0])}px)`,
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {codeLines.map((line, idx) => {
-            const lineEnter = spring({
-              frame: Math.max(0, frame - (codeStartFrame + idx * lineStagger)),
+          <div
+            style={{
+              fontFamily: FONT_DISPLAY,
+              fontSize: 48,
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              lineHeight: 1.18,
+            }}
+          >
+            {hookLead ? <span style={{ color: '#F8FAFC' }}>{hookLead}</span> : null}
+            <span style={{ color: '#F97316' }}>{hookPunch}</span>
+          </div>
+        </div>
+
+        {/* Pro IDE Window (width: 860px, borderRadius: 22px, marginBottom: 34px) */}
+        <div
+          style={{
+            width: 860,
+            backgroundColor: '#161922',
+            borderRadius: 22,
+            border: '1px solid rgba(255, 255, 255, 0.09)',
+            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)',
+            marginBottom: 34,
+            overflow: 'hidden',
+            opacity: cardSpring,
+            transform: `translateY(${interpolate(cardSpring, [0, 1], [18, 0])}px)`,
+          }}
+        >
+          {/* IDE Title Bar (height: 52px, macOS dots + filename badge) */}
+          <div
+            style={{
+              height: 52,
+              padding: '0 26px',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, opacity: 0.85 }}>
+              <span style={{ width: 12, height: 12, borderRadius: 999, backgroundColor: '#FF5F56' }} />
+              <span style={{ width: 12, height: 12, borderRadius: 999, backgroundColor: '#FFBD2E' }} />
+              <span style={{ width: 12, height: 12, borderRadius: 999, backgroundColor: '#27C93F' }} />
+            </div>
+            <span
+              style={{
+                fontFamily: FONT_MONO,
+                fontSize: 20,
+                fontWeight: 500,
+                color: '#94A3B8',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                padding: '4px 14px',
+                borderRadius: 8,
+              }}
+            >
+              {editorFilename}
+            </span>
+          </div>
+
+          {/* Code Body with Smooth Sliding Active-Line Pill */}
+          <div style={{ padding: '32px 36px', position: 'relative' }}>
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {/* Smooth Sliding Active-Line Highlight Bar */}
+              {spotlightOpacity > 0.01 && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: Math.round(smoothLineIndex * rowStepPx),
+                    height: rowStepPx - 6,
+                    backgroundColor: 'rgba(249, 115, 22, 0.11)',
+                    borderLeft: '3px solid #F97316',
+                    borderRadius: 10,
+                    opacity: spotlightOpacity,
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
+
+              {codeLines.map((line, idx) => {
+                const lineEnter = spring({
+                  frame: Math.max(0, frame - (codeStartFrame + idx * lineStagger)),
+                  fps,
+                  config: { damping: 16, stiffness: 170 },
+                });
+                const tokens = tokenizeCodeLine(line);
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'baseline',
+                      padding: '4px 16px',
+                      minHeight: rowStepPx - 6,
+                      boxSizing: 'border-box',
+                      opacity: lineEnter,
+                      transform: `translateX(${interpolate(lineEnter, [0, 1], [-10, 0])}px)`,
+                      position: 'relative',
+                      zIndex: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 32,
+                        marginRight: 28,
+                        flexShrink: 0,
+                        fontFamily: FONT_MONO,
+                        fontSize: Math.max(22, codeFontSize - 10),
+                        fontWeight: 500,
+                        color: '#475569',
+                        textAlign: 'right',
+                        userSelect: 'none',
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div
+                      style={{
+                        fontFamily: FONT_MONO,
+                        fontSize: codeFontSize,
+                        fontWeight: 500,
+                        letterSpacing: '-0.02em',
+                        lineHeight: codeLineHeight,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                        flex: 1,
+                      }}
+                    >
+                      {tokens.map((tok, tIdx) => (
+                        <span key={tIdx} style={{ color: tok.color }}>
+                          {tok.text}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Balanced Option Cards (A / B / C / D) with Neutral Silver-White Scan */}
+        <div
+          style={{
+            width: 860,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          {options.map((opt, idx) => {
+            const optEnter = spring({
+              frame: Math.max(0, frame - (optionsStartFrame + idx * optionStagger)),
               fps,
-              config: { damping: 16, stiffness: 170 },
+              config: { damping: 15, stiffness: 170 },
             });
-            const tokens = tokenizeCodeLine(line);
+            const letter = extractOptionLetter(opt) || String.fromCharCode(65 + idx);
+            const isScanning = idx === activeScanIdx;
+            const prefixMatch = String(opt || '').match(/^([A-D]\.\s*)(.*)$/i);
+            const body = prefixMatch ? prefixMatch[2] : String(opt || '');
+
             return (
               <div
                 key={idx}
                 style={{
-                  fontFamily: FONT_MONO,
-                  fontSize: codeFontSize,
-                  fontWeight: 600,
-                  lineHeight: 1.55,
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                  opacity: lineEnter,
-                  transform: `translateX(${interpolate(lineEnter, [0, 1], [-12, 0])}px)`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 22,
+                  padding: '18px 26px',
+                  borderRadius: 16,
+                  backgroundColor: '#161922',
+                  border: isScanning
+                    ? '1px solid rgba(248, 250, 252, 0.45)'
+                    : '1px solid rgba(255, 255, 255, 0.08)',
+                  opacity: optEnter,
+                  transform: `translateY(${interpolate(optEnter, [0, 1], [12, 0])}px) scale(${isScanning ? 1.015 : 1})`,
                 }}
               >
-                {tokens.map((tok, tIdx) => (
-                  <span key={tIdx} style={{ color: tok.color }}>
-                    {tok.text}
-                  </span>
-                ))}
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 10,
+                    backgroundColor: '#202430',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontFamily: FONT_DISPLAY,
+                    fontSize: 23,
+                    fontWeight: 700,
+                    color: isScanning ? '#F8FAFC' : '#94A3B8',
+                    flexShrink: 0,
+                  }}
+                >
+                  {letter}
+                </div>
+                <span
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 36,
+                    fontWeight: 500,
+                    color: '#F8FAFC',
+                  }}
+                >
+                  {body}
+                </span>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Beat 3: 4 Multiple-Choice Options (top: 860px, staggered 0.25s apart) */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 860,
-          left: 110,
-          width: 860,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 4,
-          zIndex: 18,
-        }}
-      >
-        {options.map((opt, idx) => {
-          const optEnter = spring({
-            frame: Math.max(0, frame - (optionsStartFrame + idx * optionStagger)),
-            fps,
-            config: { damping: 14, stiffness: 165 },
-          });
-          const letter = extractOptionLetter(opt) || String.fromCharCode(65 + idx);
-          const isCorrect = isRevealActive && letter === correctLetter;
-
-          return (
-            <div
-              key={idx}
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 44,
-                fontWeight: isCorrect ? 800 : 600,
-                lineHeight: 1.75,
-                color: isCorrect ? '#10B981' : '#F8FAFC',
-                padding: isCorrect ? '2px 18px' : '2px 0',
-                borderRadius: 14,
-                backgroundColor: isCorrect ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
-                border: isCorrect ? '1.5px solid rgba(16, 185, 129, 0.55)' : '1.5px solid transparent',
-                opacity: optEnter,
-                transform: `translateY(${interpolate(optEnter, [0, 1], [14, 0])}px)`,
-              }}
-            >
-              {opt}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Beat 4: Suspense Countdown & Comment Bait (bottom: 290px) */}
+      {/* Post-Question Thinking Countdown (3s -> 0s across final 3.5s) */}
       {countdownVisible && (
         <div
           style={{
@@ -377,7 +734,7 @@ export const CodeChallengeReel = ({
             width: 860,
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
+            gap: 10,
             zIndex: 30,
           }}
         >
@@ -387,19 +744,19 @@ export const CodeChallengeReel = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               fontFamily: FONT_MONO,
-              fontSize: 20,
-              fontWeight: 800,
-              letterSpacing: '0.08em',
+              fontSize: 21,
+              fontWeight: 700,
+              letterSpacing: '0.06em',
               color: '#F97316',
             }}
           >
-            <span>{ctaText}</span>
+            <span>THINK FAST · COMMENT YOUR ANSWER</span>
             <span>{secondsLeft}s</span>
           </div>
           <div
             style={{
               width: '100%',
-              height: 8,
+              height: 5,
               borderRadius: 999,
               backgroundColor: 'rgba(255, 255, 255, 0.12)',
               overflow: 'hidden',
@@ -411,14 +768,14 @@ export const CodeChallengeReel = ({
                 height: '100%',
                 borderRadius: 999,
                 backgroundColor: '#F97316',
-                boxShadow: '0 0 14px rgba(249, 115, 22, 0.6)',
+                boxShadow: '0 0 12px rgba(249, 115, 22, 0.6)',
               }}
             />
           </div>
         </div>
       )}
 
-      {/* Subtle Bottom Captions at bottom: 205px (clear of Instagram UI) */}
+      {/* Bottom Safe-Zone Word-Sync Captions with Dark Backdrop Pill */}
       {captions && activeItem && (
         <WordCaptions
           wordTimings={activeItem.scene.wordTimings}
@@ -429,7 +786,13 @@ export const CodeChallengeReel = ({
             captionHighlight: '#F97316',
           }}
           position="bottom"
-          bottomOffset={205}
+          bottomOffset={195}
+          fontFamily={FONT_DISPLAY}
+          fontSize={34}
+          fontWeight={600}
+          letterSpacing="-0.015em"
+          maxWidth={860}
+          backdropBg="rgba(13, 15, 20, 0.78)"
         />
       )}
     </AbsoluteFill>

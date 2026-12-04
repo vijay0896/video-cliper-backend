@@ -90,7 +90,19 @@ const groupWordPhrases = (wordTimings = []) => {
   }));
 };
 
-export const WordCaptions = ({ wordTimings = [], localFrame, theme, position = 'bottom', bottomOffset = 305 }) => {
+export const WordCaptions = ({
+  wordTimings = [],
+  localFrame,
+  theme,
+  position = 'bottom',
+  bottomOffset = 305,
+  fontFamily = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  fontSize = null,
+  fontWeight = 900,
+  letterSpacing = null,
+  maxWidth = 940,
+  backdropBg = null,
+}) => {
   const { fps } = useVideoConfig();
   const currentSec = localFrame / fps;
   const isLight = Boolean(theme.isLight);
@@ -142,10 +154,18 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme, position = '
           alignItems: 'center',
           columnGap: 22,
           rowGap: 6,
-          maxWidth: 940,
+          maxWidth,
           textAlign: 'center',
           opacity: 0.9 + pop * 0.1,
           transform: `translateY(${(1 - pop) * 6}px)`,
+          ...(backdropBg
+            ? {
+                backgroundColor: backdropBg,
+                padding: '10px 22px',
+                borderRadius: 14,
+                border: '1px solid rgba(255, 255, 255, 0.06)',
+              }
+            : {}),
         }}
       >
         {activePhrase.words.map((w, idx) => {
@@ -166,12 +186,11 @@ export const WordCaptions = ({ wordTimings = [], localFrame, theme, position = '
             <span
               key={`${w.word}-${idx}`}
               style={{
-                fontFamily:
-                  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                fontWeight: 900,
-                fontSize: isTop ? 40 : 46,
+                fontFamily,
+                fontWeight,
+                fontSize: fontSize || (isTop ? 40 : 46),
                 lineHeight: 1.16,
-                letterSpacing: hasPunct ? '0.015em' : '-0.01em',
+                letterSpacing: letterSpacing || (hasPunct ? '0.015em' : '-0.01em'),
                 color: isSpoken ? activeColor : baseText,
                 textShadow: isLight
                   ? '0 2px 10px rgba(255, 255, 255, 0.92)'

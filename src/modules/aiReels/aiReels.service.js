@@ -413,7 +413,8 @@ export class AiReelsService {
 
       let cumulativeSec = 0;
       const hydratedScenes = scenes.map((scene, idx) => {
-        const dur = Number(voiceovers[idx].durationSec) || 5;
+        const tailBufferSec = isChallenge && idx === scenes.length - 1 ? 2.5 : 0;
+        const dur = (Number(voiceovers[idx].durationSec) || 5) + tailBufferSec;
         const narrationSegment = {
           startSec: Number(cumulativeSec.toFixed(3)),
           endSec: Number((cumulativeSec + dur).toFixed(3)),

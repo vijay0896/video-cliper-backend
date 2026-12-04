@@ -85,6 +85,7 @@ const DEFAULT_CODE_CHALLENGE_PROPS = {
   },
   captions: true,
   bgmUrl: null,
+  wordTimings: [],
   scenes: [
     {
       index: 1,

@@ -303,6 +303,14 @@ export const renderExplainerReel = async ({
             },
             captions: Boolean(captions),
             bgmUrl,
+            wordTimings: remotionScenes.flatMap((sc) => {
+              const offset = Number(sc.narrationSegment?.startSec) || 0;
+              return (sc.wordTimings || []).map((w) => ({
+                ...w,
+                startSec: Number(((Number(w.startSec) || 0) + offset).toFixed(3)),
+                endSec: Number(((Number(w.endSec) || Number(w.startSec) || 0) + offset).toFixed(3)),
+              }));
+            }),
             scenes: remotionScenes,
           }
         : {
