@@ -4,6 +4,7 @@ import { CacheTtlVisualizer } from '../CacheTtlVisualizer.jsx';
 import { ServerConnectionVisualizer } from '../ServerConnectionVisualizer.jsx';
 import { BarComparisonChart } from './BarComparisonChart.jsx';
 import { StatCounterSimulator } from './ScaleSimulators.jsx';
+import { SequenceFlowSimulator } from './SequenceFlowSimulator.jsx';
 import {
   LiveDataTableSimulator,
   NodeClusterSimulator,
@@ -16,6 +17,7 @@ import {
 
 const SIMULATOR_MAP = {
   architecture_flow: ArchitectureFlowGraph,
+  sequence_flow: SequenceFlowSimulator,
   cache_ttl: CacheTtlVisualizer,
   stat_counter: StatCounterSimulator,
   resource_gauge: ServerConnectionVisualizer,

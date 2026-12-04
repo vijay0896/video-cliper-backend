@@ -2,79 +2,87 @@ import React from 'react';
 import { interpolate } from 'remotion';
 
 /**
- * Minimal bottom safe-zone progress indicator (`STEP 02 / 08` + smooth `#F97316` fill)
- * positioned at `bottom: 215px` (`zIndex: 40`), clear of Instagram's bottom UI.
+ * Top segmented timeline progress bar matching minimal studio aesthetic (`ref/` + `@traced.system`).
+ * Renders 1 slim segment per scene at `top: 68px` (`zIndex: 42`) with active smooth fill.
  */
 export const ProgressBar = ({
   totalScenes,
   activeSceneIndex,
   localFrame,
   sceneFrames,
-  theme,
+  theme = {},
 }) => {
   const safeTotal = Math.max(1, totalScenes);
   const isLight = Boolean(theme.isLight);
-  const trackBg = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
-  const pillBg = isLight ? 'rgba(255, 255, 255, 0.86)' : 'rgba(15, 23, 42, 0.78)';
-  const pillBorder = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+  const accent = theme.accentPrimary || '#F97316';
+  const trackBg = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)';
 
   const sceneFrac = interpolate(localFrame, [0, Math.max(1, sceneFrames)], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const totalPct = Math.max(2, Math.min(100, ((activeSceneIndex + sceneFrac) / safeTotal) * 100));
 
   return (
     <div
       style={{
         position: 'absolute',
-        bottom: 215,
-        left: 60,
-        right: 60,
+        top: 68,
+        left: 64,
+        right: 64,
         display: 'flex',
         alignItems: 'center',
-        gap: 16,
-        padding: '10px 18px',
-        borderRadius: 999,
-        backgroundColor: pillBg,
-        border: `1px solid ${pillBorder}`,
-        backdropFilter: 'blur(8px)',
+        gap: 14,
         pointerEvents: 'none',
-        zIndex: 40,
+        zIndex: 42,
       }}
     >
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+        {Array.from({ length: safeTotal }).map((_, idx) => {
+          const fillPct =
+            idx < activeSceneIndex
+              ? 100
+              : idx === activeSceneIndex
+                ? Math.max(4, Math.round(sceneFrac * 100))
+                : 0;
+          return (
+            <div
+              key={idx}
+              style={{
+                flex: 1,
+                height: 5,
+                borderRadius: 999,
+                backgroundColor: trackBg,
+                overflow: 'hidden',
+              }}
+            >
+              {fillPct > 0 && (
+                <div
+                  style={{
+                    width: `${fillPct}%`,
+                    height: '100%',
+                    borderRadius: 999,
+                    backgroundColor: accent,
+                    boxShadow: idx === activeSceneIndex ? `0 0 10px ${accent}88` : 'none',
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
       <span
         style={{
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-          fontSize: 18,
-          fontWeight: 800,
-          letterSpacing: '0.1em',
-          color: '#F97316',
+          fontFamily: "'Fira Code', 'JetBrains Mono', ui-monospace, monospace",
+          fontSize: 16,
+          fontWeight: 600,
+          letterSpacing: '0.06em',
+          color: isLight ? '#475569' : '#94A3B8',
           whiteSpace: 'nowrap',
         }}
       >
-        STEP {String(activeSceneIndex + 1).padStart(2, '0')} / {String(safeTotal).padStart(2, '0')}
+        {String(activeSceneIndex + 1).padStart(2, '0')}/{String(safeTotal).padStart(2, '0')}
       </span>
-
-      <div
-        style={{
-          flex: 1,
-          height: 7,
-          borderRadius: 999,
-          backgroundColor: trackBg,
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            width: `${totalPct}%`,
-            height: '100%',
-            borderRadius: 999,
-            backgroundColor: '#F97316',
-            boxShadow: '0 0 12px rgba(249, 115, 22, 0.55)',
-          }}
-        />
-      </div>
     </div>
   );
 };

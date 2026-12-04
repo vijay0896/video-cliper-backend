@@ -11,8 +11,8 @@ export const HUD_STATUS_STYLE = {
   info: { bg: 'rgba(56, 189, 248, 0.18)', border: '#38BDF8', text: '#BAE6FD', dot: '#38BDF8' },
 };
 
-const FONT_SANS = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-const FONT_MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+const FONT_SANS = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
+const FONT_MONO = "'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
 const WidgetHeader = ({ pillTag, title, badge, environment }) => (
   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>

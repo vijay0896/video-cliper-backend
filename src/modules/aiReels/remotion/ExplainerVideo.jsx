@@ -17,6 +17,32 @@ import { WordCaptions } from './components/WordCaptions.jsx';
 import { SimulatorRenderer } from './simulators/SimulatorRenderer.jsx';
 import { getCardStaggerFrame, getSceneDurationFrames } from './stagger.js';
 
+const GOOGLE_FONTS_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');`;
+
+const FONT_DISPLAY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
+
+const SIMULATORS_WITH_OWN_FOOTER = new Set([
+  'resource_gauge',
+  'live_data_table',
+  'code_inspector',
+  'interview_dialogue',
+  'kinetic_recap',
+  'stat_counter',
+  'cache_ttl',
+  'sequence_flow',
+]);
+
+const splitTwoToneHeadline = (text) => {
+  const raw = String(text || '').trim();
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length <= 2) return { lead: '', emphasis: raw };
+  const cut = Math.max(1, words.length - 2);
+  return {
+    lead: `${words.slice(0, cut).join(' ')} `,
+    emphasis: words.slice(cut).join(' '),
+  };
+};
+
 const formatStepBadge = (label, fallbackIndex) => {
   const raw = String(label || `STEP ${fallbackIndex + 1}`).trim();
   return raw.replace(/\b(0*1)\s+STEPS\b/gi, '$1 STEP');
@@ -80,7 +106,7 @@ const SceneFrame = ({
     [1, 0.88],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
-  const stageScale = Number((1.14 * hookBurstScale * camBreathe).toFixed(4));
+  const stageScale = Number((1.07 * hookBurstScale * camBreathe).toFixed(4));
 
   const takeawayDelay = Math.min(Math.max(18, Math.round(sceneFrames * 0.56)), Math.max(18, sceneFrames - 30));
   const takeawayEnter = spring({
@@ -113,12 +139,40 @@ const SceneFrame = ({
   const pillBorder = isLight ? `${theme.accentPrimary}38` : `${theme.accentPrimary}66`;
   const isRecapScene =
     plan.visualizerType === 'kinetic_recap' || plan.sceneType === 'recap_list';
+  const hasBuiltInFooter = SIMULATORS_WITH_OWN_FOOTER.has(plan.visualizerType);
+  const { lead: headlineLead, emphasis: headlineEmphasis } = splitTwoToneHeadline(plan.headline);
+
+  const isDangerScene =
+    plan.visualizerData?.statusTone === 'danger' ||
+    /crash|fail|429|stampede|oom|trap/i.test(`${plan.pillTag || ''} ${plan.headline || ''}`);
+  const sceneGlow = isLight
+    ? 'rgba(234, 88, 12, 0.06)'
+    : isRecapScene || plan.visualizerData?.statusTone === 'ok'
+      ? 'rgba(16, 185, 129, 0.11)'
+      : isDangerScene
+        ? 'rgba(239, 68, 68, 0.11)'
+        : theme.ambientGlow || 'rgba(249, 115, 22, 0.09)';
+  const headlineAccent = isDangerScene
+    ? theme.accentDanger || '#EF4444'
+    : isRecapScene
+      ? theme.accentSecondary || '#10B981'
+      : theme.accentPrimary || '#F97316';
 
   const takeawayBg = isLight ? '#FFF7ED' : `${theme.accentSecondary}16`;
   const takeawayBorder = isLight ? '#FDBA74' : `${theme.accentSecondary}55`;
 
   return (
     <AbsoluteFill>
+      {!isLight && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: `radial-gradient(circle at 50% 34%, ${sceneGlow} 0%, transparent 62%)`,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
       {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}
       {whooshUrl && sceneIndex > 0 ? (
         <Audio src={whooshUrl} volume={0.14} onError={() => {}} />
@@ -144,17 +198,17 @@ const SceneFrame = ({
         />
       )}
 
-      {/* Scene Pill Tag + Bold Headline (top: 185px, clearly below @traced.system & above y:340 stage) */}
+      {/* Scene Pill Tag + Two-Tone Editorial Headline (top: 175px) */}
       <div
         style={{
           position: 'absolute',
-          top: 185,
-          left: 60,
-          right: 60,
+          top: 175,
+          left: 64,
+          right: 64,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-start',
-          gap: 8,
+          gap: 10,
           transform: `translateY(${(1 - headerEnter) * 16}px)`,
           opacity: headerEnter,
           zIndex: 20,
@@ -235,27 +289,28 @@ const SceneFrame = ({
         <h1
           style={{
             margin: 0,
-            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontSize: 40,
-            fontWeight: 900,
-            lineHeight: 1.12,
-            letterSpacing: '-0.02em',
+            fontFamily: FONT_DISPLAY,
+            fontSize: 42,
+            fontWeight: 800,
+            lineHeight: 1.15,
+            letterSpacing: '-0.025em',
             color: theme.textPrimary,
-            textShadow: isLight ? 'none' : '0 6px 24px rgba(0, 0, 0, 0.6)',
+            textShadow: isLight ? 'none' : '0 6px 24px rgba(0, 0, 0, 0.55)',
           }}
         >
-          {plan.headline}
+          {headlineLead ? <span>{headlineLead}</span> : null}
+          <span style={{ color: headlineAccent }}>{headlineEmphasis}</span>
         </h1>
       </div>
 
-      {/* Main Interactive Simulator Stage centered in middle safe zone (y: 340..1320) */}
+      {/* Main Interactive Simulator Stage centered cleanly (y: 330..1360) */}
       <div
         style={{
           position: 'absolute',
-          top: 340,
+          top: 330,
           left: 48,
           right: 48,
-          height: 980,
+          height: 1030,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -264,7 +319,7 @@ const SceneFrame = ({
       >
         <div
           style={{
-            width: 820,
+            width: 850,
             opacity: stageEnter * exitFade,
             transform: `translateY(${camPanY.toFixed(1)}px) scale(${stageScale})`,
             transformOrigin: 'center center',
@@ -280,31 +335,31 @@ const SceneFrame = ({
         </div>
       </div>
 
-      {/* Single Footer Takeaway Banner (suppressed on kinetic_recap so recap shows only 1 bottom banner) */}
-      {!isRecapScene && plan.takeaway && (
+      {/* Single Footer Takeaway Banner (only if simulator doesn't already show a footer banner) */}
+      {!isRecapScene && !hasBuiltInFooter && plan.takeaway && (
         <div
           style={{
             position: 'absolute',
-            top: 1350,
-            left: 60,
-            right: 60,
-            padding: '20px 28px',
-            borderRadius: 18,
+            bottom: 315,
+            left: 64,
+            right: 64,
+            padding: '16px 24px',
+            borderRadius: 16,
             backgroundColor: takeawayBg,
             border: `1.5px solid ${takeawayBorder}`,
             boxShadow: isLight ? '0 6px 18px rgba(15, 23, 42, 0.05)' : 'none',
             display: 'flex',
             alignItems: 'center',
             gap: 14,
-            transform: `translateY(${(1 - takeawayEnter) * 16}px)`,
+            transform: `translateY(${(1 - takeawayEnter) * 14}px)`,
             opacity: takeawayEnter,
             zIndex: 18,
           }}
         >
           <span
             style={{
-              width: 11,
-              height: 11,
+              width: 10,
+              height: 10,
               borderRadius: 999,
               backgroundColor: theme.accentSecondary,
               flexShrink: 0,
@@ -312,7 +367,8 @@ const SceneFrame = ({
           />
           <span
             style={{
-              fontSize: 27,
+              fontFamily: FONT_DISPLAY,
+              fontSize: 25,
               fontWeight: 700,
               color: theme.textPrimary,
               lineHeight: 1.3,
@@ -323,13 +379,20 @@ const SceneFrame = ({
         </div>
       )}
 
-      {/* Bottom Safe-Zone Synced Word-Level Captions (bottom: 305px, above progress pill) */}
+      {/* Bottom Safe-Zone Word-Sync Captions with Dark Obsidian Backdrop */}
       {captions && (
         <WordCaptions
           wordTimings={scene.wordTimings}
           localFrame={localFrame}
           theme={theme}
           position="bottom"
+          bottomOffset={205}
+          fontFamily={FONT_DISPLAY}
+          fontSize={36}
+          fontWeight={600}
+          letterSpacing="-0.015em"
+          maxWidth={880}
+          backdropBg={isLight ? null : 'rgba(13, 15, 20, 0.78)'}
         />
       )}
     </AbsoluteFill>
@@ -387,24 +450,26 @@ export const ExplainerVideo = ({
     <AbsoluteFill
       style={{
         backgroundColor: theme.bg,
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        fontFamily: FONT_DISPLAY,
         overflow: 'hidden',
       }}
     >
+      <style>{GOOGLE_FONTS_CSS}</style>
       {/* Optional Ambient Background Music Loop */}
       {bgmUrl ? (
         <Audio src={bgmUrl} loop volume={0.07} onError={() => {}} />
       ) : null}
 
-      {/* Subtle Animated Tech Grid Background */}
+      {/* Studio 24px Dot Grid (Dark Obsidian) or Clean Line Grid (Light Themes) */}
       <div
         style={{
           position: 'absolute',
           inset: -80,
-          backgroundImage: `linear-gradient(${gridLineColor} 1px, transparent 1px), linear-gradient(90deg, ${gridLineColor} 1px, transparent 1px)`,
-          backgroundSize: '64px 64px',
+          backgroundImage: isLight
+            ? `linear-gradient(${gridLineColor} 1px, transparent 1px), linear-gradient(90deg, ${gridLineColor} 1px, transparent 1px)`
+            : 'radial-gradient(rgba(255, 255, 255, 0.032) 1.5px, transparent 1.5px)',
+          backgroundSize: isLight ? '64px 64px' : '24px 24px',
           transform: `translateY(${gridShiftY}px)`,
-          opacity: isLight || theme.id === 'dark_blueprint' ? 1 : 0.45,
         }}
       />
 

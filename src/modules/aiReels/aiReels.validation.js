@@ -201,6 +201,13 @@ const visualizerDataSchema = z
     edges: z.array(flowEdgeSchema).max(8).optional(),
     responseBadge: z.string().max(40).optional(),
 
+    // sequence_flow
+    leftLabel: z.string().max(32).optional(),
+    rightLabel: z.string().max(32).optional(),
+    leftIconKey: z.string().max(40).optional(),
+    rightIconKey: z.string().max(40).optional(),
+    footerNote: z.string().max(96).optional(),
+
     // cache_ttl
     cacheTitle: z.string().max(60).optional(),
     cacheKey: z.string().max(64).optional(),

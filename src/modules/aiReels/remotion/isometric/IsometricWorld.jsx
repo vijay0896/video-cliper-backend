@@ -191,6 +191,19 @@ const PavedRoadsAndPackets = ({
               </mesh>
             ))}
           </group>
+          {/* Active Travel Route Glow Overlay (Video-75289 Zomato route trail style) */}
+          {isTravelAction &&
+            ((fromEnt?.id === seg.fromId && toEnt?.id === seg.toId) ||
+              (fromEnt?.id === seg.toId && toEnt?.id === seg.fromId)) && (
+              <mesh position={[seg.midX, 0.036, seg.midZ]} rotation={[0, seg.yaw, 0]}>
+                <boxGeometry args={[0.16, 0.012, seg.length * 0.96]} />
+                <meshBasicMaterial
+                  color={environment.accentPrimary || '#F97316'}
+                  transparent
+                  opacity={0.72 + 0.25 * Math.sin(localFrame / 4)}
+                />
+              </mesh>
+            )}
           {/* Glowing Signal Wire Over Road */}
           <mesh geometry={seg.glowGeometry}>
             <meshStandardMaterial

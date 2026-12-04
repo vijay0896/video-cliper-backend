@@ -117,22 +117,39 @@ export const ServerConnectionVisualizer = ({ data = {}, frame = 0, sceneFrames =
       />
 
       <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-        {/* Connected Client -> Origin Blueprint Nodes */}
+        {/* Connected Client -> Request Swarm -> Origin Blueprint Nodes */}
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 40 }}>
           <svg
             width="100%"
-            height="116"
-            viewBox="0 0 756 116"
+            height="128"
+            viewBox="0 0 756 128"
             style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}
           >
-            <path
-              d="M 290 58 C 350 28, 410 28, 470 58"
-              fill="none"
-              stroke={palette.color}
-              strokeWidth={3.5}
-              strokeDasharray="8 6"
-              strokeDashoffset={-frame * (isDanger ? 4 : 2.2)}
-            />
+            {/* Three converging packet lanes simulating request swarm (Video-15549 style) */}
+            {[-20, 0, 20].map((yOff, laneIdx) => (
+              <path
+                key={laneIdx}
+                d={`M 290 ${64 + yOff * 0.5} C 350 ${48 + yOff}, 410 ${48 + yOff}, 470 ${64 + yOff * 0.4}`}
+                fill="none"
+                stroke={palette.color}
+                strokeOpacity={laneIdx === 1 ? 0.75 : 0.35}
+                strokeWidth={laneIdx === 1 ? 3.5 : 2}
+                strokeDasharray="7 7"
+                strokeDashoffset={-frame * (isDanger ? 4.5 : 2.2)}
+              />
+            ))}
+            {Array.from({ length: isDanger ? 7 : 3 }).map((_, dotIdx) => {
+              const dt = ((frame * (isDanger ? 0.042 : 0.024) + dotIdx * 0.16) % 1);
+              const lane = (dotIdx % 3) - 1;
+              const dx = interpolate(dt, [0, 1], [290, 470]);
+              const dy = 64 + lane * 14 * Math.sin(dt * Math.PI) - Math.sin(dt * Math.PI) * 14;
+              return (
+                <g key={`sw-${dotIdx}`}>
+                  <circle cx={dx} cy={dy} r={9} fill={`${palette.color}33`} />
+                  <circle cx={dx} cy={dy} r={4.5} fill={palette.color} stroke="#FFFFFF" strokeWidth={1.5} />
+                </g>
+              );
+            })}
             <circle cx={pktX} cy={pktY} r={11} fill={`${palette.color}38`} />
             <circle cx={pktX} cy={pktY} r={6} fill={palette.color} stroke="#FFFFFF" strokeWidth={2} />
           </svg>
@@ -141,7 +158,7 @@ export const ServerConnectionVisualizer = ({ data = {}, frame = 0, sceneFrames =
             <SystemNodeCard
               label="Incoming Traffic"
               subtitle={activeMetric}
-              badge={isDanger ? 'BURST' : 'STREAM'}
+              badge={isDanger ? 'BURST 🔥' : 'STREAM'}
               iconKey={data.clientIconKey || 'load-balancer'}
               icon="globe"
               sceneText={sceneText}

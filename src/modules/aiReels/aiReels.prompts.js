@@ -20,15 +20,15 @@ import {
  */
 
 /**
- * Computes hyper-paced target scene count (~1 scene per 8-11s of audio, e.g. 10-12 scenes for ~110s)
- * so every scene stays snappy and the final recap never stretches past 10-12s.
+ * Computes snappy micro-beat scene count (~1 scene per 4.5-6.5s of audio, 6-16 scenes)
+ * matching reference tech explainers so every visual transition stays dynamic.
  * @param {number} [durationSeconds=45]
  * @param {number} [explicitCount]
  * @param {string} [script='']
  * @returns {number}
  */
 export const resolveTargetSceneCount = (durationSeconds = 45, explicitCount, script = '') => {
-  const maxForDuration = Math.max(8, Math.min(14, Math.ceil(durationSeconds / 8)));
+  const maxForDuration = Math.max(6, Math.min(16, Math.ceil(durationSeconds / 4.5)));
   if (explicitCount && Number.isFinite(Number(explicitCount))) {
     return Math.max(4, Math.min(maxForDuration, Math.round(Number(explicitCount))));
   }
@@ -36,12 +36,12 @@ export const resolveTargetSceneCount = (durationSeconds = 45, explicitCount, scr
     .split(/\n{2,}|\n/)
     .map((p) => p.trim())
     .filter(Boolean).length;
-  const durationEstimate = Math.round(durationSeconds / 9.5);
+  const durationEstimate = Math.round(durationSeconds / 5.5);
   const naturalCount =
     paragraphCount >= 4 && paragraphCount <= maxForDuration && Math.abs(paragraphCount - durationEstimate) <= 2
       ? paragraphCount
       : durationEstimate;
-  return Math.max(4, Math.min(maxForDuration, naturalCount));
+  return Math.max(5, Math.min(maxForDuration, naturalCount));
 };
 
 /**
@@ -109,11 +109,11 @@ RULES:
 - NEVER inject banking/payment concepts (such as "T+1 reconciliation", "paise debit", "UPI switch", or "HSM") into non-payment topics like OTP Rate Limiting, DNS, Caching, Indexing, or Deployments!
 - Only discuss payment/bank flows if "${topic}" itself is a payments/fintech topic; otherwise use strictly domain-native edge cases (e.g., for OTP Rate Limiting: Redis outage Fail-Open vs Fail-Closed, IP/NAT collisions, OTP expiry TTL; for Caching: Thundering Herd, stale TTL).
 
-2. NARRATIVE ARC (Conflict -> Concrete Math -> Mechanism -> 1-Line Takeaway):
-- Beat 1 — Hook (0–6s): Open directly with an interview challenge or jarring real scale number on "${topic}" (e.g., "10,000 req/sec aa gayi toh server kaise bachoge?"). Zero generic intros ("Aaj hum seekhenge...").
-- Beat 2 — Naive Failure with Real Math (6–20s): Show WHY the obvious fix crashes using concrete numbers (e.g., "1 OS thread = megabytes of RAM, 10,000 requests pe RAM full aur server OOM crash!", or "Full table scan = 1,300 ms latency").
-- Beat 3 — Core Mechanism & Domain Edge Case with Real Identifiers (20–55s): Explain 1 to 2 core mechanisms plus 1 realistic domain-specific failure edge case (e.g., "otp:+9198765 -> count: 3, ttl: 60s", "429 Too Many Requests", "Redis INCR + EXPIRE", or "Redis down ho toh Fail-Open vs Fail-Closed"). Always pair technical terms with a crisp 3-5 word everyday analogy. STRICTLY BAN vague filler like "System Burnout", "Digital Diary Tracking", or "Magic Middleware".
-- Beat 4 — 1-Line Takeaway + Specific Curiosity Question (55–70s): Close with a single crisp domain-accurate architectural summary line + ONE sharp topic-specific engineering question or Instagram-native CTA ("Follow ${brand.withAt}") to spark comments (NEVER say "SUBSCRIBE", never say "Debunk", and zero motivational fluff like "Keep building" or "FINIS").
+2. NARRATIVE ARC (Story Character Hook -> Visible Naive Break -> One-Analogy-Per-Beat -> Rule Cheat Sheet & Quiz Loop):
+- Beat 1 — Concrete Human/Product Story Hook (0–5s): Open immediately inside a relatable scenario with a named character or concrete failure ("${topic}" — e.g. "Rahul Pune se Bangalore shift hua... Boss ne pucha pichle saal Pune mein kitni biryani biki?", "1 cache key expire aur 1 lakh requests seedha DB pe!", "OTP 5 baar galat daala aur app bolta hai 30 minute ruko"). NEVER start with "Aaj hum seekhenge...".
+- Beat 2 — Naive Mistake with Sharp Contrast & Numbers (5–18s): Show what breaks if done naively, using 4–8 word punch contrasts ("Data galat nahi tha. Model galat tha.", "2 second mein 200 requests!", "Full scan = 1,300 ms latency, memory crash!").
+- Beat 3 — Core Mechanism + Edge Case (18–45s): Explain 1 mechanism per short beat, pairing every technical concept with a 3-5 word everyday analogy ("1 letter = 1 dibba", "Strict spreadsheet", "Purani row mat chhedo, nayi add karo", "Ek fetch karega, baaki wait") and real concrete identifiers ("otp:+9198765 -> count: 3, ttl: 60s", "429 Too Many Requests", "Redis INCR + EXPIRE", "17K/s -> 1.3K/s"). Strictly ban vague filler like "System Burnout" or "Digital Diary Tracking".
+- Beat 4 — Decision Cheat-Sheet + Quiz Question + CTA (45–60s): Close with a sharp 3-rule cheat-sheet or interview takeaway + ONE concrete scenario quiz question or "Follow ${brand.withAt}" CTA to drive comments (NEVER say "SUBSCRIBE", never say "Debunk", zero motivational fluff like "Keep building").
 
 3. COPY PRECISION, RHYTHM & WORD BUDGET:
 - Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — NEVER use the word "Debunk".
@@ -273,9 +273,10 @@ STRICT SINGLE-TOPIC, LOGICAL METRICS & INSTAGRAM COPY RULE:
 - LOGICAL METRICS GUARD: NEVER apply technical server units (such as "ms" latency, "QPS", or "MB") to non-technical metaphors or human feelings (e.g., NEVER label "Boring Lecture" with "ms" or "QPS") — reserve ms, QPS, and MB strictly for real network, storage, or database benchmarks.
 - VERB & CTA GUARD: Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — STRICTLY BAN "Debunk" and "SUBSCRIBE". Always use Instagram-native CTAs ("FOLLOW ${brand.upper}").
 
-CHOOSE FROM 10 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
-- INTRO / OVERVIEW RULE: For general intro or high-level architecture overview scenes, ALWAYS use "code_inspector", "live_data_table", or "architecture_flow" (NOT "resource_gauge" overload spikes).
-- ROUTING & CACHE MANDATES:
+CHOOSE FROM 11 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
+- INTRO / OVERVIEW RULE: For general intro or high-level architecture overview scenes, ALWAYS use "code_inspector", "live_data_table", "sequence_flow", or "architecture_flow" (NOT "resource_gauge" overload spikes).
+- ROUTING, SEQUENCE & CACHE MANDATES:
+  * Whenever explaining Client <-> Server request/response timelines (Polling, Long Polling, WebSockets, SSE, Webhooks, Cache Miss Wait & Lease, HTTP handshakes), YOU MUST use "sequence_flow".
   * Whenever explaining multi-step request routing (Root -> TLD -> Auth, Client -> Gateway -> Cache -> DB, UPI Switch hops), YOU MUST use "architecture_flow".
   * Whenever explaining caching, TTL countdown, or session/record expiry, YOU MUST use "cache_ttl".
   * Restrict "bar_comparison" STRICTLY to genuine numeric speed, size, or load comparisons (e.g., "10 min" vs "30 sec", "800ms" vs "50ms", "17K/s" vs "1.3K/s") — NEVER use "bar_comparison" for domain-vs-IP text or connection handshakes!
@@ -302,6 +303,8 @@ CHOOSE FROM 10 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerDat
    "visualizerData": { "interviewerName": "INTERVIEWER", "interviewerText": "10,000 req/sec aayi toh server kaise bachaoge?", "candidateName": "NAIVE FIX", "candidateText": "Har request pe ek naya OS thread spin kar denge!", "verdictBadge": "TRAP! OOM CRASH AT 10K THREADS", "verdictTone": "danger" }
 10. "kinetic_recap": ALWAYS populate "steps" with exactly 3 concise rows ("01", "02", "03") so the vertical frame stays balanced + ONE Instagram-native Save/Follow CTA banner ("FOLLOW ${brand.upper}" — never "SUBSCRIBE"). Keep final scene <= 10-12s.
    "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }, { "number": "02", "title": "Redis INCR + EXPIRE", "subtitle": "Atomic counter per key", "badge": "TTL 60s" }, { "number": "03", "title": "Fail-Open Fallback", "subtitle": "Allows traffic on cache drop", "badge": "RESILIENT" }], "ctaLabel": "FOLLOW ${brand.upper}", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
+11. "sequence_flow": Client <-> Server vertical timeline with animated directional arrows & dashed hold/wait intervals (IDEAL for Long Polling, WebSockets, SSE, Webhooks, Cache Lease Wait).
+   "visualizerData": { "title": "LONG POLLING FLOW", "leftLabel": "CLIENT", "rightLabel": "SERVER", "leftIconKey": "mobile-app", "rightIconKey": "server-rack", "steps": [{ "from": "left", "label": "GET /messages", "tone": "request" }, { "from": "right", "label": "held.. until update", "tone": "warn", "isHold": true }, { "from": "right", "label": "200 OK · new message ✓", "tone": "response" }], "statusBadge": "LOW DELAY", "statusTone": "ok", "footerNote": "Far fewer empty requests than 2s short polling" }
 
 STRICT JSON OUTPUT RULES:
 - Every scene MUST have: "index", "narration", "ttsText", "targetSeconds" (5..12), and "motionPlan":

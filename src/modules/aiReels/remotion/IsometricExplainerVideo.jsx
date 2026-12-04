@@ -95,7 +95,8 @@ export const IsometricExplainerVideo = ({
   };
 
   return (
-    <AbsoluteFill style={{ backgroundColor: environment?.bg || '#0F1622', overflow: 'hidden' }}>
+    <AbsoluteFill style={{ backgroundColor: environment?.bg || '#0D0F14', overflow: 'hidden' }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Inter:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');`}</style>
       {bgmUrl ? <Audio src={bgmUrl} loop volume={0.07} onError={() => {}} /> : null}
 
       {timeline.map(({ scene, idx, startFrame, durationFrames }) => (

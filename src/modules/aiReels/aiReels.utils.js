@@ -257,6 +257,39 @@ const normalizeVisualizerData = ({
     };
   }
 
+  if (visualizerType === 'sequence_flow') {
+    const rawSteps = Array.isArray(data.steps) ? data.steps : [];
+    const steps =
+      rawSteps.length > 0
+        ? rawSteps.slice(0, 5).map((st, idx) => ({
+            from: st?.from === 'right' ? 'right' : 'left',
+            label: String(st?.label || `Step ${idx + 1}`).trim().slice(0, 48),
+            tone: ['request', 'response', 'warn', 'danger', 'purple'].includes(st?.tone)
+              ? st.tone
+              : st?.from === 'right'
+                ? 'response'
+                : 'request',
+            isHold: Boolean(st?.isHold),
+          }))
+        : items.slice(0, 4).map((it, idx) => ({
+            from: idx % 2 === 1 ? 'right' : 'left',
+            label: `${it.title}${it.subtitle ? ` · ${it.subtitle}` : ''}`.slice(0, 48),
+            tone: idx % 2 === 1 ? 'response' : 'request',
+            isHold: false,
+          }));
+    return {
+      title: String(data.title || headline || 'SEQUENCE TRACE').trim().slice(0, 60),
+      leftLabel: String(data.leftLabel || 'CLIENT').trim().slice(0, 28),
+      rightLabel: String(data.rightLabel || 'SERVER').trim().slice(0, 28),
+      ...(data.leftIconKey ? { leftIconKey: String(data.leftIconKey).trim().slice(0, 40) } : {}),
+      ...(data.rightIconKey ? { rightIconKey: String(data.rightIconKey).trim().slice(0, 40) } : {}),
+      steps,
+      statusBadge: String(data.statusBadge || connectorLabel || `${steps.length} HOPS`).trim().slice(0, 40),
+      ...(data.statusTone ? { statusTone: normalizeTone(data.statusTone, 'ok') } : {}),
+      ...(data.footerNote ? { footerNote: String(data.footerNote).trim().slice(0, 96) } : {}),
+    };
+  }
+
   if (visualizerType === 'cache_ttl') {
     const initialTtlSec = Math.max(5, Math.min(86400, Math.round(Number(data.initialTtlSec) || 300)));
     const midTtlSec = Math.max(

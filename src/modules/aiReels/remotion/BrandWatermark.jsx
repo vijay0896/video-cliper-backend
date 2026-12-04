@@ -2,16 +2,21 @@ import React from 'react';
 import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
 
 /**
- * Minimalist, theme-aware permanent brand watermark mounted in the upper-left safe zone (y: 92, x: 64).
+ * Minimalist Obsidian-style hairline handle mounted in upper-left safe zone (`top: 102px`, `left: 64px`),
+ * styled consistently with `@traced.system` dark studio branding.
  */
 export const BrandWatermark = ({ handle = DEFAULT_BRAND_HANDLE, isLight = false }) => {
   const safeHandle = String(handle || '').trim() || DEFAULT_BRAND_HANDLE;
+  const dotIdx = safeHandle.indexOf('.');
+  const hasDomainSplit = dotIdx > 1 && dotIdx < safeHandle.length - 1;
+  const lead = hasDomainSplit ? safeHandle.slice(0, dotIdx) : safeHandle;
+  const tail = hasDomainSplit ? safeHandle.slice(dotIdx) : '';
 
   return (
     <div
       style={{
         position: 'absolute',
-        top: 92,
+        top: 102,
         left: 64,
         zIndex: 40,
         pointerEvents: 'none',
@@ -21,37 +26,27 @@ export const BrandWatermark = ({ handle = DEFAULT_BRAND_HANDLE, isLight = false 
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 10,
-          padding: '8px 16px',
+          gap: 8,
+          padding: '7px 18px',
           borderRadius: 999,
-          backgroundColor: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)',
+          backgroundColor: isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.03)',
           border: isLight
             ? '1px solid rgba(15, 23, 42, 0.12)'
-            : '1px solid rgba(255, 255, 255, 0.14)',
+            : '1px solid rgba(255, 255, 255, 0.08)',
           backdropFilter: 'blur(6px)',
-          opacity: 0.72,
         }}
       >
         <span
           style={{
-            width: 7,
-            height: 7,
-            borderRadius: 999,
-            backgroundColor: '#F97316',
-            flexShrink: 0,
-          }}
-        />
-        <span
-          style={{
-            fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontFamily: "'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
             fontSize: 22,
-            fontWeight: 600,
-            letterSpacing: '0.03em',
+            fontWeight: 500,
+            letterSpacing: '0.02em',
             lineHeight: 1,
-            color: isLight ? '#0F172A' : '#F8FAFC',
           }}
         >
-          {safeHandle}
+          <span style={{ color: isLight ? '#0F172A' : '#94A3B8' }}>{lead}</span>
+          {tail ? <span style={{ color: '#F97316' }}>{tail}</span> : null}
         </span>
       </div>
     </div>

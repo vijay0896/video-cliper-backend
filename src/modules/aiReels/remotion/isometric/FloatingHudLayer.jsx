@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { AbsoluteFill, interpolate, spring, useVideoConfig } from 'remotion';
+import { ProgressBar } from '../components/ProgressBar.jsx';
 import { WordCaptions } from '../components/WordCaptions.jsx';
 import { HUD_STATUS_STYLE, InteractiveHudWidget } from './HudWidgets.jsx';
 import {
@@ -240,76 +241,15 @@ export const FloatingHudLayer = ({
 
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
-      {/* Top Connected Node-Stepper Progress Bar */}
+      {/* Top Segmented Studio Progress Bar */}
       {showProgressBar && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 46,
-            left: 70,
-            right: 70,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            zIndex: 30,
-          }}
-        >
-          {Array.from({ length: totalScenes }).map((_, idx) => {
-            const done = idx < sceneIndex;
-            const active = idx === sceneIndex;
-            return (
-              <React.Fragment key={idx}>
-                <div
-                  style={{
-                    width: active ? 32 : 24,
-                    height: active ? 32 : 24,
-                    borderRadius: 999,
-                    backgroundColor: active
-                      ? environment.accentPrimary
-                      : done
-                        ? environment.accentSecondary
-                        : 'rgba(255, 255, 255, 0.14)',
-                    border: active ? '3px solid #FFFFFF' : '1.5px solid rgba(255,255,255,0.3)',
-                    boxShadow: active ? `0 0 18px ${environment.accentPrimary}` : 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                    fontSize: active ? 15 : 13,
-                    fontWeight: 800,
-                    color: active || done ? '#0B0F19' : 'rgba(255,255,255,0.65)',
-                    flexShrink: 0,
-                  }}
-                >
-                  {idx + 1}
-                </div>
-                {idx < totalScenes - 1 && (
-                  <div
-                    style={{
-                      flex: 1,
-                      height: 4,
-                      borderRadius: 999,
-                      backgroundColor: done
-                        ? environment.accentSecondary
-                        : 'rgba(255, 255, 255, 0.16)',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {active && (
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${Math.min(100, Math.round((localFrame / Math.max(1, sceneFrames)) * 100))}%`,
-                          backgroundColor: environment.accentPrimary,
-                        }}
-                      />
-                    )}
-                  </div>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
+        <ProgressBar
+          totalScenes={totalScenes}
+          activeSceneIndex={sceneIndex}
+          localFrame={localFrame}
+          sceneFrames={sceneFrames}
+          theme={captionTheme}
+        />
       )}
 
       {/* Interactive Upper-Frame UI Simulator Widget (y: 150..640) */}
@@ -336,9 +276,9 @@ export const FloatingHudLayer = ({
         <div
           style={{
             position: 'absolute',
-            bottom: 350,
-            left: 70,
-            right: 70,
+            bottom: 305,
+            left: 64,
+            right: 64,
             display: 'flex',
             justifyContent: 'flex-start',
             opacity: enter,
@@ -350,7 +290,7 @@ export const FloatingHudLayer = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 10,
-              padding: '10px 18px',
+              padding: '9px 18px',
               borderRadius: 14,
               backgroundColor: environment.hudBg,
               border: `1px solid ${environment.hudBorder}`,
@@ -367,6 +307,7 @@ export const FloatingHudLayer = ({
             />
             <span
               style={{
+                fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
                 fontSize: 22,
                 fontWeight: 700,
                 color: environment.textPrimary,
@@ -384,6 +325,14 @@ export const FloatingHudLayer = ({
           wordTimings={scene?.wordTimings}
           localFrame={localFrame}
           theme={captionTheme}
+          position="bottom"
+          bottomOffset={205}
+          fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+          fontSize={36}
+          fontWeight={600}
+          letterSpacing="-0.015em"
+          maxWidth={880}
+          backdropBg="rgba(13, 15, 20, 0.78)"
         />
       )}
     </AbsoluteFill>
