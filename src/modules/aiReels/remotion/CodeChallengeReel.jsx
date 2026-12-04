@@ -164,91 +164,154 @@ const resolveGlobalWordTimings = (timeline, propWordTimings, fps) => {
 };
 
 /**
- * Computes exact spoken-audio timing markers from `wordTimings`:
- * - `codeStartSec`: first word after opening hook (e.g. "dekho" / "a" around 6.0s)
- * - `codeEndSec`: question transition word (e.g. "output" / "kya" around 13.5s)
- * - `optionCalloutSecs`: exact `[A, B, C, D]` spoken start seconds in `"A, B, C, ya D?"`
- * - `countdownStartSec`: immediately after `"D"` finishes
+ * Extracts spoken anchor tokens (identifiers, function names, numbers, and operator words)
+ * for a given line of code so line highlights lock onto spoken narration.
+ * @param {string} line
+ * @returns {Set<string>}
  */
-const resolveChallengeTimingMarkers = (wordTimings, timeline, totalSec, fps, optionCount = 4) => {
+const extractLineAnchorTokens = (line) => {
+  const tokens = new Set();
+  const raw = String(line || '');
+  const idMatches = raw.match(/[A-Za-z_][A-Za-z0-9_]*|\d+/g) || [];
+  idMatches.forEach((t) => tokens.add(t.toLowerCase()));
+  if (/\+=|\+/.test(raw)) {
+    tokens.add('plus');
+    tokens.add('add');
+    tokens.add('jod');
+  }
+  if (/\*=|\*/.test(raw)) {
+    tokens.add('multiply');
+    tokens.add('into');
+    tokens.add('times');
+  }
+  if (/\.append\b/.test(raw)) tokens.add('append');
+  return tokens;
+};
+
+/**
+ * Computes exact spoken-audio timing markers from `wordTimings`:
+ * - `codeStartSec`: word right after intro/transition ("dekho" / "carefully" / sentence end, ~6.7s)
+ * - `codeEndSec`: question transition word ("output" / "what" / "kya", ~14.5s)
+ * - `lineStartSecs`: monotonic per-line start timestamps anchored to spoken code tokens
+ * - `optionCalloutSecs`: equal 0.42s sequential pulse windows for A -> B -> C -> D
+ * - `countdownStartSec`: immediately after D's 0.42s pulse finishes
+ */
+const resolveChallengeTimingMarkers = (wordTimings, timeline, totalSec, fps, codeLines = [], optionCount = 4) => {
   const safeTotal = Math.max(8, totalSec);
 
-  // 1. Detect codeStartSec (after opening hook)
+  // 1. Detect codeStartSec strictly AFTER intro/transition phrase ends (ignore "code" in hook!)
   let codeStartSec = null;
-  const hookEndIdx = wordTimings.findIndex(
+  const transitionIdx = wordTimings.findIndex(
     (w, idx) =>
-      w.startSec >= 1.8 &&
-      w.startSec <= safeTotal * 0.45 &&
-      /^(dekho|code|snippet|dhyan|line|variable|list|a|x|arr|nums)$/.test(w.clean) &&
-      idx > 2
+      idx < wordTimings.length - 1 &&
+      w.startSec >= 2.5 &&
+      w.startSec <= safeTotal * 0.52 &&
+      /^(dekho|carefully|look|watch|samjho|dhyan)$/.test(w.clean)
   );
-  if (hookEndIdx !== -1) {
-    codeStartSec = wordTimings[hookEndIdx].startSec;
-  } else if (timeline.length >= 2) {
-    const s2Start = timeline[1].startFrame / fps;
-    if (s2Start >= 2.0 && s2Start <= safeTotal * 0.48) {
-      codeStartSec = s2Start;
+  if (transitionIdx !== -1) {
+    // Advance past "dekho" / "dhyan se dekho" to the first actual code word
+    let nextIdx = transitionIdx + 1;
+    if (wordTimings[transitionIdx].clean === 'dhyan') {
+      const dekhoAfter = wordTimings.findIndex(
+        (w, i) => i > transitionIdx && i <= transitionIdx + 3 && w.clean === 'dekho'
+      );
+      if (dekhoAfter !== -1 && dekhoAfter + 1 < wordTimings.length) {
+        nextIdx = dekhoAfter + 1;
+      }
+    }
+    codeStartSec = wordTimings[nextIdx].startSec;
+  } else {
+    const sentenceEndIdx = wordTimings.findIndex(
+      (w, idx) =>
+        idx < wordTimings.length - 1 &&
+        w.startSec >= 2.8 &&
+        w.startSec <= safeTotal * 0.48 &&
+        /[.!?:]$/.test(w.word.trim())
+    );
+    if (sentenceEndIdx !== -1) {
+      codeStartSec = wordTimings[sentenceEndIdx + 1].startSec;
+    } else if (timeline.length >= 2) {
+      const s2Start = timeline[1].startFrame / fps;
+      if (s2Start >= 4.0 && s2Start <= safeTotal * 0.5) {
+        codeStartSec = s2Start;
+      }
     }
   }
   if (codeStartSec === null) {
-    codeStartSec = Math.min(6.0, safeTotal * 0.28);
+    codeStartSec = Math.min(6.7, safeTotal * 0.32);
   }
 
-  // 2. Detect codeEndSec (question transition: "output" / "kya" / "batao" / "options")
+  // 2. Detect codeEndSec (question transition: "output" / "what" / "kya" / "batao" / "options")
   let codeEndSec = null;
   const qWord = wordTimings.find(
     (w) =>
-      w.startSec >= codeStartSec + 2.0 &&
+      w.startSec >= codeStartSec + 2.5 &&
       w.startSec <= safeTotal - 3.0 &&
-      /^(output|kya|batao|answer|options|option|guess)$/.test(w.clean)
+      /^(output|what|kya|batao|answer|options|option|guess)$/.test(w.clean)
   );
   if (qWord) {
     codeEndSec = qWord.startSec;
   } else if (timeline.length >= 3) {
     const lastSceneStart = timeline[timeline.length - 1].startFrame / fps;
-    if (lastSceneStart > codeStartSec + 2.0 && lastSceneStart < safeTotal - 2.5) {
+    if (lastSceneStart > codeStartSec + 2.5 && lastSceneStart < safeTotal - 2.5) {
       codeEndSec = lastSceneStart;
     }
   }
   if (codeEndSec === null) {
-    codeEndSec = Math.max(codeStartSec + 3.0, safeTotal - 6.0);
+    codeEndSec = Math.max(codeStartSec + 3.5, safeTotal - 6.5);
   }
 
-  // 3. Detect exact spoken timestamps for "A", "B", "C", "D" in the final question
-  const foundMap = {};
+  // 3. Anchor each code line (1..N) monotonically to its spoken tokens inside [codeStartSec, codeEndSec]
+  const lineCount = Math.max(1, codeLines.length);
+  const codeWindow = Math.max(1.5, codeEndSec - codeStartSec);
+  const minLineStep = Math.max(0.65, codeWindow / (lineCount * 1.9));
+  const lineStartSecs = [codeStartSec];
+  let searchFromSec = codeStartSec + minLineStep;
+
+  for (let i = 1; i < lineCount; i += 1) {
+    const anchorTokens = extractLineAnchorTokens(codeLines[i]);
+    const maxAllowedSec = codeEndSec - (lineCount - i) * 0.55;
+    const matched = wordTimings.find(
+      (w) =>
+        w.startSec >= searchFromSec &&
+        w.startSec <= maxAllowedSec &&
+        anchorTokens.has(w.clean)
+    );
+    const evenSec = codeStartSec + (i / lineCount) * codeWindow;
+    const chosenSec = matched
+      ? Math.max(searchFromSec, Math.min(maxAllowedSec, matched.startSec))
+      : Math.max(searchFromSec, Math.min(maxAllowedSec, evenSec));
+    lineStartSecs.push(chosenSec);
+    searchFromSec = chosenSec + minLineStep;
+  }
+
+  // 4. Detect "A, B, C, ya D?" callout start and give each card an equal 0.42s pulse
+  let calloutStartSec = null;
   for (let i = wordTimings.length - 1; i >= 0; i -= 1) {
     const w = wordTimings[i];
-    if (w.startSec < codeEndSec - 0.5) break;
-    if (/^[abcd]$/.test(w.clean) && foundMap[w.clean] === undefined) {
-      foundMap[w.clean] = w.startSec;
+    if (w.startSec < codeEndSec) break;
+    if (w.clean === 'a') {
+      const nextWindow = wordTimings
+        .slice(i + 1, i + 6)
+        .map((t) => t.clean);
+      if (nextWindow.includes('b') || nextWindow.includes('c') || nextWindow.includes('d')) {
+        calloutStartSec = w.startSec;
+        break;
+      }
     }
   }
-
-  const letters = ['a', 'b', 'c', 'd'].slice(0, optionCount);
-  const hasCluster =
-    Object.keys(foundMap).length >= 2 &&
-    (foundMap.a !== undefined || foundMap.b !== undefined || foundMap.d !== undefined);
-
-  let optionCalloutSecs = [];
-  if (hasCluster) {
-    const anchorStart =
-      foundMap.a ??
-      (foundMap.b !== undefined ? foundMap.b - 0.35 : codeEndSec + 0.9);
-    optionCalloutSecs = letters.map((lt, idx) => {
-      if (foundMap[lt] !== undefined) return foundMap[lt];
-      return anchorStart + idx * 0.35;
-    });
-  } else {
-    const fallbackStart = Math.min(safeTotal - 4.5, codeEndSec + 0.9);
-    optionCalloutSecs = letters.map((_, idx) => fallbackStart + idx * 0.35);
+  const scanPulseSec = 0.42;
+  if (calloutStartSec === null) {
+    calloutStartSec = Math.min(safeTotal - optionCount * scanPulseSec - 2.8, codeEndSec + 1.4);
   }
-
-  const lastCalloutSec = optionCalloutSecs[optionCalloutSecs.length - 1] ?? codeEndSec + 2.0;
-  const countdownStartSec = Math.min(safeTotal - 1.5, lastCalloutSec + 0.4);
+  const optionCalloutSecs = Array.from({ length: optionCount }, (_, idx) => calloutStartSec + idx * scanPulseSec);
+  const countdownStartSec = Math.min(safeTotal - 1.5, calloutStartSec + optionCount * scanPulseSec + 0.15);
 
   return {
     codeStartSec,
     codeEndSec,
+    lineStartSecs,
+    scanPulseSec,
     optionCalloutSecs,
     countdownStartSec,
   };
@@ -332,24 +395,25 @@ export const CodeChallengeReel = ({
     () => resolveGlobalWordTimings(timeline, wordTimings, fps),
     [timeline, wordTimings, fps]
   );
-  const { codeStartSec, codeEndSec, optionCalloutSecs, countdownStartSec } = useMemo(
-    () => resolveChallengeTimingMarkers(globalWordTimings, timeline, totalSec, fps, options.length),
-    [globalWordTimings, timeline, totalSec, fps, options.length]
+  const { codeStartSec, codeEndSec, lineStartSecs, scanPulseSec, optionCalloutSecs, countdownStartSec } = useMemo(
+    () => resolveChallengeTimingMarkers(globalWordTimings, timeline, totalSec, fps, codeLines, options.length),
+    [globalWordTimings, timeline, totalSec, fps, codeLines, options.length]
   );
 
   // IDE Sliding Active-Line Highlight strictly between codeStartSec and codeEndSec
   const codeStartFrameSync = Math.round(codeStartSec * fps);
   const codeEndFrameSync = Math.round(codeEndSec * fps);
-  const codeSpanSec = Math.max(0.5, codeEndSec - codeStartSec);
-  const targetLineIdx =
-    currentSec < codeStartSec
-      ? 0
-      : currentSec >= codeEndSec
-        ? codeLines.length - 1
-        : Math.min(
-            codeLines.length - 1,
-            Math.floor(((currentSec - codeStartSec) / codeSpanSec) * codeLines.length)
-          );
+  let targetLineIdx = 0;
+  if (currentSec >= codeEndSec) {
+    targetLineIdx = Math.max(0, codeLines.length - 1);
+  } else if (currentSec >= codeStartSec) {
+    for (let i = lineStartSecs.length - 1; i >= 0; i -= 1) {
+      if (currentSec >= lineStartSecs[i]) {
+        targetLineIdx = i;
+        break;
+      }
+    }
+  }
 
   const smoothLineIndex = spring({
     frame: Math.max(0, frame - codeStartFrameSync),
@@ -374,11 +438,11 @@ export const CodeChallengeReel = ({
   // Option Cards stagger into view right at codeEndSec ("Output kya aayega")
   const optionStagger = Math.max(3, Math.round(fps * 0.12));
   const revealDoneFrame = codeStartFrame + codeLines.length * lineStagger;
-  const optionsStartFrame = Math.max(codeEndFrameSync - Math.round(fps * 0.15), revealDoneFrame);
+  const optionsStartFrame = Math.max(codeEndFrameSync - Math.round(fps * 0.12), revealDoneFrame);
 
-  // 0.35s neutral silver-white border pulse synced to exact spoken "A", "B", "C", "D" timestamps
+  // Equal 0.42s neutral silver-white border pulse across A -> B -> C -> D
   const activeScanIdx = optionCalloutSecs.findIndex(
-    (startSec) => currentSec >= startSec && currentSec <= startSec + 0.35
+    (startSec) => currentSec >= startSec && currentSec < startSec + scanPulseSec
   );
 
   // Final 3s -> 0s countdown starts immediately after "D?" finishes
