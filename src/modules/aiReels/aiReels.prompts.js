@@ -278,7 +278,7 @@ STRICT SINGLE-TOPIC, LITERAL SCRIPT-TO-VISUAL MATCH & NO HALLUCINATED NUMBERS RU
 CHOOSE FROM 13 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — STRICTLY NEVER repeat the same "visualizerType" consecutively!):
 - LITERAL SCENE-TO-SIMULATOR MAPPING MANDATES:
   * Whenever explaining a user on a mobile phone / OTP attempts / app locking out / login screen / e-commerce order screen, YOU MUST use "phone_ui" (NOT "resource_gauge" CPU meters!).
-  * Whenever explaining request limits (`3 allowed, 4th rejected`), 429 Too Many Requests, burst capacity, or token buckets, YOU MUST use "token_bucket" (do NOT repeat "code_inspector"!).
+  * Whenever explaining request limits ('3 allowed, 4th rejected'), 429 Too Many Requests, burst capacity, or token buckets, YOU MUST use "token_bucket" (do NOT repeat "code_inspector"!).
   * Whenever explaining Client <-> Server request/response timelines (Polling, Long Polling, WebSockets, SSE, Webhooks, Cache Miss Wait & Lease, HTTP handshakes), YOU MUST use "sequence_flow".
   * Whenever explaining multi-step request routing (Client -> Rate Limiter -> API Server, Root -> TLD -> Auth, UPI Switch hops), YOU MUST use "architecture_flow".
   * Whenever explaining caching, TTL countdown, or session/record expiry, YOU MUST use "cache_ttl".
@@ -312,7 +312,7 @@ CHOOSE FROM 13 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerDat
    "visualizerData": { "title": "LONG POLLING FLOW", "leftLabel": "CLIENT", "rightLabel": "SERVER", "leftIconKey": "mobile-app", "rightIconKey": "server-rack", "steps": [{ "from": "left", "label": "GET /messages", "tone": "request" }, { "from": "right", "label": "held.. until update", "tone": "warn", "isHold": true }, { "from": "right", "label": "200 OK · new message ✓", "tone": "response" }], "statusBadge": "LOW DELAY", "statusTone": "ok", "footerNote": "Far fewer empty requests than 2s short polling" }
 12. "phone_ui": Realistic mobile phone screen showing OTP attempts -> lockout block or live mobile app flow + companion threat strip (IDEAL for OTP limits, user actions, mobile app errors).
    "visualizerData": { "appTitle": "auth_app", "screenTitle": "Enter OTP", "screenSubtitle": "sent to +91 •••••• 210", "attempts": ["4812", "9031", "2148"], "maxAttempts": 3, "blockedTitle": "Too many attempts", "blockBadge": "LOCKED · 429", "lockTimerLabel": "30:00", "lockBadge": "RATE LIMIT ACTIVE", "threatLabel": "Without limit: bots guess 1,000 OTPs/sec", "threatBadge": "RISK", "threatTone": "danger", "iconKey": "shield" }
-13. "token_bucket": Visual Token Bucket filling/draining gold tokens alongside live request log (`req #1 200` -> `req #4 429 BLOCKED`) + HTTP 429 footer (IDEAL for rate limits, quotas, 429 rejection).
+13. "token_bucket": Visual Token Bucket filling/draining gold tokens alongside live request log ('req #1 200' -> 'req #4 429 BLOCKED') + HTTP 429 footer (IDEAL for rate limits, quotas, 429 rejection).
    "visualizerData": { "title": "OTP TOKEN BUCKET · 3 / MIN", "capacity": 3, "refillLabel": "REFILL 3 / MIN", "requests": [{ "label": "req #1 -> 200 OK", "allowed": true }, { "label": "req #2 -> 200 OK", "allowed": true }, { "label": "req #3 -> 200 OK", "allowed": true }, { "label": "req #4 -> 429 BLOCKED", "allowed": false }], "statusBadge": "429 BLOCKED", "footerNote": "HTTP/1.1 429 Too Many Requests · Retry-After: 60s" }
 
 STRICT JSON OUTPUT RULES:
