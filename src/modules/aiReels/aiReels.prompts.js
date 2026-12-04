@@ -267,19 +267,24 @@ STRICT SCRIPT-BOUNDARY & VERBATIM PRESERVATION RULE (CRITICAL):
 
 ${parityRule}
 
-STRICT SINGLE-TOPIC, LOGICAL METRICS & INSTAGRAM COPY RULE:
-- Stay 100% locked onto the topic of INPUT SCRIPT — zero unrelated scenarios.
-- Use REAL concrete identifiers, numbers, and API/SQL strings ('user_42', 'GET /api/login', '429 BLOCKED', '1,300 ms -> 100 ms', 'SIZE: 30 MB -> 16 MB') inside every UI simulator. NEVER invent vague filler like "System Burnout" or "Digital Diary Tracking".
-- LOGICAL METRICS GUARD: NEVER apply technical server units (such as "ms" latency, "QPS", or "MB") to non-technical metaphors or human feelings (e.g., NEVER label "Boring Lecture" with "ms" or "QPS") — reserve ms, QPS, and MB strictly for real network, storage, or database benchmarks.
+STRICT SINGLE-TOPIC, LITERAL SCRIPT-TO-VISUAL MATCH & NO HALLUCINATED NUMBERS RULE:
+- Stay 100% locked onto the topic and exact scenario of THAT scene's spoken sentence! Every card, title, and number MUST literally illustrate what the narrator is saying in that scene.
+- ZERO HALLUCINATED METRICS: NEVER invent fake latency or throughput benchmarks (like "450ms -> 15ms" or "50,000 QPS" or "Auth Server CPU") unless those numbers or CPU/latency measurements are actually part of that scene's spoken explanation!
+- Strict Sentence Boundary: Never end a scene mid-thought and leak the reveal phrase (e.g. "Is silent bodyguard ko kehte hain Rate Limiter") across two unrelated visuals — keep the reveal phrase inside the scene that renders that diagram.
+- Use REAL concrete identifiers, numbers, and API/SQL strings ('user_42', 'GET /api/login', '429 BLOCKED', 'otp:+9198765 -> 3/3', 'attempt 3 of 3') inside every UI simulator. NEVER invent vague filler like "System Burnout" or "Digital Diary Tracking".
+- LOGICAL METRICS GUARD: NEVER apply technical server units (such as "ms" latency, "QPS", or "MB") to non-technical metaphors or human feelings — reserve ms, QPS, and MB strictly for real network, storage, or database benchmarks.
 - VERB & CTA GUARD: Prefer accurate engineering verbs ("Decode", "Trace", "Visualize") — STRICTLY BAN "Debunk" and "SUBSCRIBE". Always use Instagram-native CTAs ("FOLLOW ${brand.upper}").
 
-CHOOSE FROM 11 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — NEVER repeat the same "visualizerType" consecutively!):
-- INTRO / OVERVIEW RULE: For general intro or high-level architecture overview scenes, ALWAYS use "code_inspector", "live_data_table", "sequence_flow", or "architecture_flow" (NOT "resource_gauge" overload spikes).
-- ROUTING, SEQUENCE & CACHE MANDATES:
+CHOOSE FROM 13 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerData" — STRICTLY NEVER repeat the same "visualizerType" consecutively!):
+- LITERAL SCENE-TO-SIMULATOR MAPPING MANDATES:
+  * Whenever explaining a user on a mobile phone / OTP attempts / app locking out / login screen / e-commerce order screen, YOU MUST use "phone_ui" (NOT "resource_gauge" CPU meters!).
+  * Whenever explaining request limits (`3 allowed, 4th rejected`), 429 Too Many Requests, burst capacity, or token buckets, YOU MUST use "token_bucket" (do NOT repeat "code_inspector"!).
   * Whenever explaining Client <-> Server request/response timelines (Polling, Long Polling, WebSockets, SSE, Webhooks, Cache Miss Wait & Lease, HTTP handshakes), YOU MUST use "sequence_flow".
-  * Whenever explaining multi-step request routing (Root -> TLD -> Auth, Client -> Gateway -> Cache -> DB, UPI Switch hops), YOU MUST use "architecture_flow".
+  * Whenever explaining multi-step request routing (Client -> Rate Limiter -> API Server, Root -> TLD -> Auth, UPI Switch hops), YOU MUST use "architecture_flow".
   * Whenever explaining caching, TTL countdown, or session/record expiry, YOU MUST use "cache_ttl".
-  * Restrict "bar_comparison" STRICTLY to genuine numeric speed, size, or load comparisons (e.g., "10 min" vs "30 sec", "800ms" vs "50ms", "17K/s" vs "1.3K/s") — NEVER use "bar_comparison" for domain-vs-IP text or connection handshakes!
+  * Reserve "code_inspector" STRICTLY for AT MOST ONE scene per reel when showing actual Redis commands/code, and NEVER put "code_inspector" twice in a row.
+  * Reserve "resource_gauge" ONLY for scenes explicitly describing server CPU/RAM overload crashes under load spikes.
+  * Restrict "bar_comparison" STRICTLY to genuine numeric before/after comparisons grounded in real numbers from the script (e.g., "10 min" vs "30 sec", "17K/s" vs "1.3K/s", "30 MB" vs "9 MB") — NEVER invent fake ms numbers for general statements!
 - ICON SELECTION ("iconKey" — REQUIRED ON EVERY NODE, CARD & COMPARISON ITEM):
   * Choose exact matching SVG slugs from SYSTEM_ASSETS: ${JSON.stringify(SYSTEM_ASSET_KEYS)}
   * Match "iconKey" directly to the spoken script's exact terminology on EVERY "architecture_flow" node, "cache_ttl" ("iconKey" & "refreshIconKey"), "resource_gauge" ("iconKey" & "clientIconKey"), "stat_counter" ("iconKey" & "impactRows[].iconKey"), "live_data_table" ("iconKey"), "code_inspector" ("iconKey"), "bar_comparison" ("beforeIconKey" & "afterIconKey"), "kinetic_recap" ("steps[].iconKey"), and "items[].iconKey" (e.g. "browser", "dns-server", "root-server", "tld-server", "auth-server", "redis", "kafka", "postgres", "load-balancer", "api-gateway", "rate-limiter", "cache-memory").
@@ -305,6 +310,10 @@ CHOOSE FROM 11 LIVE INTERACTIVE UI SIMULATORS ("visualizerType" + "visualizerDat
    "visualizerData": { "steps": [{ "number": "01", "title": "Token Bucket at Gateway", "subtitle": "Blocks bursts before DB", "badge": "O(1)" }, { "number": "02", "title": "Redis INCR + EXPIRE", "subtitle": "Atomic counter per key", "badge": "TTL 60s" }, { "number": "03", "title": "Fail-Open Fallback", "subtitle": "Allows traffic on cache drop", "badge": "RESILIENT" }], "ctaLabel": "FOLLOW ${brand.upper}", "questionText": "Tum Token Bucket choose karoge ya Sliding Window? Comment!" }
 11. "sequence_flow": Client <-> Server vertical timeline with animated directional arrows & dashed hold/wait intervals (IDEAL for Long Polling, WebSockets, SSE, Webhooks, Cache Lease Wait).
    "visualizerData": { "title": "LONG POLLING FLOW", "leftLabel": "CLIENT", "rightLabel": "SERVER", "leftIconKey": "mobile-app", "rightIconKey": "server-rack", "steps": [{ "from": "left", "label": "GET /messages", "tone": "request" }, { "from": "right", "label": "held.. until update", "tone": "warn", "isHold": true }, { "from": "right", "label": "200 OK · new message ✓", "tone": "response" }], "statusBadge": "LOW DELAY", "statusTone": "ok", "footerNote": "Far fewer empty requests than 2s short polling" }
+12. "phone_ui": Realistic mobile phone screen showing OTP attempts -> lockout block or live mobile app flow + companion threat strip (IDEAL for OTP limits, user actions, mobile app errors).
+   "visualizerData": { "appTitle": "auth_app", "screenTitle": "Enter OTP", "screenSubtitle": "sent to +91 •••••• 210", "attempts": ["4812", "9031", "2148"], "maxAttempts": 3, "blockedTitle": "Too many attempts", "blockBadge": "LOCKED · 429", "lockTimerLabel": "30:00", "lockBadge": "RATE LIMIT ACTIVE", "threatLabel": "Without limit: bots guess 1,000 OTPs/sec", "threatBadge": "RISK", "threatTone": "danger", "iconKey": "shield" }
+13. "token_bucket": Visual Token Bucket filling/draining gold tokens alongside live request log (`req #1 200` -> `req #4 429 BLOCKED`) + HTTP 429 footer (IDEAL for rate limits, quotas, 429 rejection).
+   "visualizerData": { "title": "OTP TOKEN BUCKET · 3 / MIN", "capacity": 3, "refillLabel": "REFILL 3 / MIN", "requests": [{ "label": "req #1 -> 200 OK", "allowed": true }, { "label": "req #2 -> 200 OK", "allowed": true }, { "label": "req #3 -> 200 OK", "allowed": true }, { "label": "req #4 -> 429 BLOCKED", "allowed": false }], "statusBadge": "429 BLOCKED", "footerNote": "HTTP/1.1 429 Too Many Requests · Retry-After: 60s" }
 
 STRICT JSON OUTPUT RULES:
 - Every scene MUST have: "index", "narration", "ttsText", "targetSeconds" (5..12), and "motionPlan":

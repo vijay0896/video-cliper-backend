@@ -257,6 +257,52 @@ const normalizeVisualizerData = ({
     };
   }
 
+  if (visualizerType === 'phone_ui') {
+    return {
+      appTitle: String(data.appTitle || pillTag || 'mobile_app').trim().slice(0, 48),
+      screenTitle: String(data.screenTitle || headline || 'Enter OTP').trim().slice(0, 48),
+      screenSubtitle: String(data.screenSubtitle || '+91 •••••• 210').trim().slice(0, 64),
+      attempts: Array.isArray(data.attempts) && data.attempts.length > 0
+        ? data.attempts.slice(0, 4).map((a) => String(a || '').trim().slice(0, 16))
+        : ['4812', '9031', '2148'],
+      maxAttempts: Math.max(1, Math.min(10, Number(data.maxAttempts) || 3)),
+      blockedTitle: String(data.blockedTitle || 'Too many attempts').trim().slice(0, 48),
+      blockBadge: String(data.blockBadge || 'LOCKED · 429').trim().slice(0, 32),
+      lockTimerLabel: String(data.lockTimerLabel || '30:00').trim().slice(0, 24),
+      lockBadge: String(data.lockBadge || 'RATE LIMIT ACTIVE').trim().slice(0, 32),
+      threatLabel: String(data.threatLabel || takeaway || '').trim().slice(0, 96),
+      threatBadge: String(data.threatBadge || connectorLabel || '').trim().slice(0, 32),
+      threatTone: normalizeTone(data.threatTone, 'danger'),
+      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
+    };
+  }
+
+  if (visualizerType === 'token_bucket') {
+    const requests =
+      Array.isArray(data.requests) && data.requests.length > 0
+        ? data.requests.slice(0, 5).map((r, idx) => ({
+            label: String(r?.label || `req #${idx + 1}`).trim().slice(0, 64),
+            allowed: r?.allowed !== false,
+          }))
+        : Array.isArray(data.lines) && data.lines.length > 0
+          ? data.lines.slice(0, 5).map((ln) => ({
+              label: String(ln || '').trim().slice(0, 64),
+              allowed: !/429|block|reject|drop|exceed|false/i.test(String(ln || '')),
+            }))
+          : items.slice(0, 4).map((it, idx) => ({
+              label: `${it.title}${it.subtitle ? ` · ${it.subtitle}` : ''}`.slice(0, 64),
+              allowed: idx < 3 && it.accent !== 'red',
+            }));
+    return {
+      title: String(data.title || headline || 'TOKEN BUCKET').trim().slice(0, 60),
+      capacity: Math.max(2, Math.min(8, Number(data.capacity) || 3)),
+      refillLabel: String(data.refillLabel || 'REFILL 1 / MIN').trim().slice(0, 40),
+      requests,
+      statusBadge: String(data.statusBadge || '429 BLOCKED').trim().slice(0, 40),
+      footerNote: String(data.footerNote || takeaway || 'HTTP/1.1 429 Too Many Requests').trim().slice(0, 96),
+    };
+  }
+
   if (visualizerType === 'sequence_flow') {
     const rawSteps = Array.isArray(data.steps) ? data.steps : [];
     const steps =
@@ -363,7 +409,6 @@ const normalizeVisualizerData = ({
       ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
       ...(data.clientIconKey ? { clientIconKey: String(data.clientIconKey).trim().slice(0, 40) } : {}),
       ...(data.fixBadge ? { fixBadge: String(data.fixBadge).trim().slice(0, 48) } : {}),
-      ...(data.iconKey ? { iconKey: String(data.iconKey).trim().slice(0, 40) } : {}),
       ...(data.statusBadge ? { statusBadge: String(data.statusBadge).trim().slice(0, 48) } : {}),
       ...(data.statusTone ? { statusTone: normalizeTone(data.statusTone, 'ok') } : {}),
       recovers: data.recovers !== false,
@@ -385,14 +430,24 @@ const normalizeVisualizerData = ({
             strike: Boolean(r?.strike),
             ...(r?.refArrow ? { refArrow: String(r.refArrow).trim().slice(0, 36) } : {}),
           }))
-        : items.slice(0, 4).map((it, idx) => ({
-            cells: [it.title.slice(0, 24), (it.subtitle || '-').slice(0, 28), it.badge || 'ACTIVE'].slice(
-              0,
-              columns.length
-            ),
-            highlight: idx === 0,
-            strike: it.accent === 'red',
-          }));
+        : Array.isArray(data.lines) && data.lines.length > 0
+          ? data.lines.slice(0, 5).map((ln, idx) => {
+              const rawLine = String(ln || '').trim();
+              const isDanger = /429|block|reject|err|fail/i.test(rawLine);
+              return {
+                cells: [String(idx + 1).padStart(2, '0'), rawLine.slice(0, 32), isDanger ? 'BLOCKED' : 'ACTIVE'].slice(0, columns.length),
+                highlight: idx === 0 && !isDanger,
+                strike: isDanger,
+              };
+            })
+          : items.slice(0, 4).map((it, idx) => ({
+              cells: [it.title.slice(0, 24), (it.subtitle || '-').slice(0, 28), it.badge || 'ACTIVE'].slice(
+                0,
+                columns.length
+              ),
+              highlight: idx === 0,
+              strike: it.accent === 'red',
+            }));
     return {
       tableTitle: String(data.tableTitle || `${pillTag.toLowerCase()}.sql`).trim().slice(0, 60),
       columns,
@@ -562,9 +617,20 @@ export const normalizeMotionPlan = (
     ? rawPlan.visualizerType
     : VISUALIZER_BY_SCENE[sceneType] || VALID_VISUALIZER_TYPES[sceneIndex % VALID_VISUALIZER_TYPES.length];
 
-  if (!rawPlan.visualizerData && visualizerType === prevVisualizerType) {
-    const nextDistinct = VALID_VISUALIZER_TYPES.find((v) => v !== prevVisualizerType);
-    if (nextDistinct) visualizerType = nextDistinct;
+  if (visualizerType === prevVisualizerType) {
+    const narrationBlob = String(scene.narration || '');
+    if (visualizerType === 'code_inspector') {
+      visualizerType = /429|token|bucket|limit|block|reject|req/i.test(narrationBlob)
+        ? 'token_bucket'
+        : 'live_data_table';
+    } else if (visualizerType === 'resource_gauge') {
+      visualizerType = 'stat_counter';
+    } else {
+      const nextDistinct = VALID_VISUALIZER_TYPES.find(
+        (v) => v !== prevVisualizerType && v !== 'kinetic_recap'
+      );
+      if (nextDistinct) visualizerType = nextDistinct;
+    }
   }
 
   const defaultPill =

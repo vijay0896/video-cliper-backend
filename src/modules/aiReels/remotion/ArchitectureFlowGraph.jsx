@@ -9,7 +9,7 @@ const CARD_H = 112;
 const ROW_GAP = 42;
 const CONTAINER_W = 772;
 const PAD_X = 16;
-const PAD_Y = 24;
+const PAD_Y = 18;
 
 const formatStepText = (val) => String(val || '').replace(/\b(0*1)\s+STEPS\b/gi, '$1 STEP');
 
@@ -166,31 +166,6 @@ export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180,
             <circle cx={packetPt.x} cy={packetPt.y} r={8} fill={packetColor} stroke="#FFFFFF" strokeWidth={2} />
           </svg>
 
-          {/* Moving Return IP Badge tracing back to Browser on Final Beat */}
-          {isReturning && (
-            <div
-              style={{
-                position: 'absolute',
-                left: Math.max(140, Math.min(CONTAINER_W - 140, packetPt.x)),
-                top: Math.max(32, packetPt.y - 38),
-                transform: 'translate(-50%, -100%)',
-                padding: '4px 12px',
-                borderRadius: 999,
-                backgroundColor: emerald,
-                boxShadow: `0 0 18px ${emerald}88`,
-                fontFamily: FONT_MONO,
-                fontSize: 15,
-                fontWeight: 900,
-                color: '#090C10',
-                whiteSpace: 'nowrap',
-                zIndex: 10,
-                pointerEvents: 'none',
-              }}
-            >
-              {returnIpText} → {rawNodes[0]?.label || 'Browser'}
-            </div>
-          )}
-
           {/* Eraser.io-Style White Blueprint SystemNodeCards */}
           {rawNodes.map((node, idx) => {
             const rect = rects[idx];
@@ -231,6 +206,45 @@ export const ArchitectureFlowGraph = ({ data = {}, frame = 0, sceneFrames = 180,
               </div>
             );
           })}
+        </div>
+
+        {/* Dedicated Zero-Overlap Return / Hop Status Footer Bar */}
+        <div
+          style={{
+            marginTop: 14,
+            padding: '12px 18px',
+            borderRadius: 12,
+            backgroundColor: isReturning ? 'rgba(16, 185, 129, 0.12)' : 'rgba(249, 115, 22, 0.08)',
+            border: `1.5px solid ${isReturning ? emerald : `${orange}55`}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <span
+            style={{
+              fontFamily: FONT_MONO,
+              fontSize: 17,
+              fontWeight: 700,
+              color: theme.textPrimary,
+            }}
+          >
+            {isReturning
+              ? `← ${returnIpText} returned to ${rawNodes[0]?.label || 'Client'}`
+              : `Hop ${Math.min(rawNodes.length, activeFwdIdx + 1)} / ${rawNodes.length} · ${rawNodes[activeFwdIdx]?.label || ''}`}
+          </span>
+          <span
+            style={{
+              fontFamily: FONT_MONO,
+              fontSize: 16,
+              fontWeight: 800,
+              color: isReturning ? emerald : orange,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {isReturning ? returnIpText : rawNodes[activeFwdIdx]?.badge || 'ROUTING'}
+          </span>
         </div>
       </div>
     </BlueprintCard>

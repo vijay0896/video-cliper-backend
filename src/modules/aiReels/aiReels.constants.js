@@ -320,6 +320,8 @@ export const VALID_SCENE_TYPES = [
 ];
 
 export const VALID_VISUALIZER_TYPES = [
+  'phone_ui',
+  'token_bucket',
   'architecture_flow',
   'sequence_flow',
   'cache_ttl',

@@ -22,6 +22,8 @@ const GOOGLE_FONTS_CSS = `@import url('https://fonts.googleapis.com/css2?family=
 const FONT_DISPLAY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
 
 const SIMULATORS_WITH_OWN_FOOTER = new Set([
+  'phone_ui',
+  'token_bucket',
   'resource_gauge',
   'live_data_table',
   'code_inspector',

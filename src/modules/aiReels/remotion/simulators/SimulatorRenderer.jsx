@@ -4,7 +4,9 @@ import { CacheTtlVisualizer } from '../CacheTtlVisualizer.jsx';
 import { ServerConnectionVisualizer } from '../ServerConnectionVisualizer.jsx';
 import { BarComparisonChart } from './BarComparisonChart.jsx';
 import { StatCounterSimulator } from './ScaleSimulators.jsx';
+import { PhoneUiSimulator } from './PhoneUiSimulator.jsx';
 import { SequenceFlowSimulator } from './SequenceFlowSimulator.jsx';
+import { TokenBucketSimulator } from './TokenBucketSimulator.jsx';
 import {
   LiveDataTableSimulator,
   NodeClusterSimulator,
@@ -16,6 +18,8 @@ import {
 } from './DeveloperSimulators.jsx';
 
 const SIMULATOR_MAP = {
+  phone_ui: PhoneUiSimulator,
+  token_bucket: TokenBucketSimulator,
   architecture_flow: ArchitectureFlowGraph,
   sequence_flow: SequenceFlowSimulator,
   cache_ttl: CacheTtlVisualizer,

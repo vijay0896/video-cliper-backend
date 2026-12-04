@@ -159,19 +159,19 @@ export const BarComparisonChart = ({ data = {}, frame = 0, sceneFrames = 180, th
           <div
             style={{
               position: 'absolute',
-              top: 28,
-              right: 28,
-              padding: '12px 24px',
+              top: 22,
+              right: 24,
+              padding: '10px 20px',
               borderRadius: 999,
               backgroundColor: greenPalette.bg,
               border: `2px solid ${greenPalette.color}`,
-              boxShadow: `0 0 28px ${greenPalette.color}44`,
+              boxShadow: `0 0 22px ${greenPalette.color}33`,
               fontFamily: FONT_MONO,
-              fontSize: 26,
+              fontSize: 22,
               fontWeight: 900,
-              color: '#FFFFFF',
+              color: greenPalette.color,
               opacity: badgePop,
-              transform: `scale(${0.8 + badgePop * 0.2})`,
+              transform: `scale(${0.85 + badgePop * 0.15})`,
             }}
           >
             {data.multiplierBadge || '~10x BETTER'}

@@ -201,6 +201,26 @@ const visualizerDataSchema = z
     edges: z.array(flowEdgeSchema).max(8).optional(),
     responseBadge: z.string().max(40).optional(),
 
+    // phone_ui
+    appTitle: z.string().max(48).optional(),
+    screenTitle: z.string().max(48).optional(),
+    screenSubtitle: z.string().max(64).optional(),
+    attempts: z.array(z.string().max(16)).max(4).optional(),
+    maxAttempts: z.coerce.number().int().min(1).max(10).optional(),
+    blockedTitle: z.string().max(48).optional(),
+    blockBadge: z.string().max(32).optional(),
+    lockTimerLabel: z.string().max(24).optional(),
+    lockBadge: z.string().max(32).optional(),
+    threatLabel: z.string().max(96).optional(),
+    threatBadge: z.string().max(32).optional(),
+    threatTone: z.enum(['ok', 'danger', 'warn', 'info']).optional(),
+
+    // token_bucket
+    title: z.string().max(60).optional(),
+    capacity: z.coerce.number().int().min(1).max(20).optional(),
+    refillLabel: z.string().max(40).optional(),
+    requests: z.array(z.object({ label: z.string().max(64), allowed: z.boolean().optional() })).max(6).optional(),
+
     // sequence_flow
     leftLabel: z.string().max(32).optional(),
     rightLabel: z.string().max(32).optional(),
