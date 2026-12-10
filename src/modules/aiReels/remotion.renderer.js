@@ -244,6 +244,7 @@ export const renderExplainerReel = async ({
   dioramaEnvironment = 'midnight_city',
   worldMap = null,
   codeChallenge = null,
+  actualAudioDuration = 0,
   brandHandle = env.AI_REELS_BRAND_HANDLE || DEFAULT_BRAND_HANDLE,
   captions = true,
   showProgressBar = true,
@@ -301,6 +302,7 @@ export const renderExplainerReel = async ({
               ...(codeChallenge || {}),
               revealAnswer: false,
             },
+            actualAudioDuration,
             captions: Boolean(captions),
             bgmUrl,
             wordTimings: remotionScenes.flatMap((sc) => {

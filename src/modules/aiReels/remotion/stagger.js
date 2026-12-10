@@ -65,3 +65,25 @@ export const createMetadataCalculator = (fallbackScenes, fps = 30) => ({ props }
     height: 1920,
   };
 };
+
+/**
+ * Metadata calculator for `CodeChallenge` trimming total composition frames to
+ * `Math.ceil((actualAudioDuration + 0.4) * fps)` with zero trailing dead silence.
+ * @param {Array<object>} fallbackScenes
+ * @param {number} [fps=30]
+ * @returns {function}
+ */
+export const createCodeChallengeMetadataCalculator = (fallbackScenes, fps = 30) => ({ props }) => {
+  const scenes =
+    Array.isArray(props.scenes) && props.scenes.length > 0 ? props.scenes : fallbackScenes;
+  const summedAudioSec = scenes.reduce((sum, s) => sum + (Number(s?.durationSec) || 0), 0);
+  const actualAudioDuration =
+    Number(props.actualAudioDuration) > 0 ? Number(props.actualAudioDuration) : summedAudioSec;
+
+  return {
+    durationInFrames: Math.max(60, Math.ceil((actualAudioDuration + 0.4) * fps)),
+    fps,
+    width: 1080,
+    height: 1920,
+  };
+};

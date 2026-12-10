@@ -605,7 +605,7 @@ const masterAudioClip = async ({ rawPath, outMp3Path }) => {
   return Math.max(1.8, Number(fallbackProbe?.duration) || 3);
 };
 
-const alignNarrationWordTimings = (narrationText, boundaries, durationSec) => {
+const alignNarrationWordTimings = (narrationText, boundaries, durationSec, trailingPadSec = 0.45) => {
   const words = String(narrationText || '')
     .trim()
     .split(/\s+/)
@@ -613,8 +613,9 @@ const alignNarrationWordTimings = (narrationText, boundaries, durationSec) => {
 
   if (words.length === 0) return [];
 
-  // Keep spoken word highlights inside the active speech span before the 0.45s trailing audio pad
-  const activeWindowSec = Math.max(0.5, durationSec - 0.5);
+  // Keep spoken word highlights inside the active speech span before any trailing audio pad
+  const pad = Math.max(0, Math.min(durationSec * 0.35, Number(trailingPadSec) || 0));
+  const activeWindowSec = Math.max(0.5, durationSec - pad - 0.04);
 
   if (Array.isArray(boundaries) && boundaries.length >= Math.max(2, Math.floor(words.length * 0.45))) {
     const firstOffset = boundaries[0].offsetSec;
@@ -649,7 +650,7 @@ const alignNarrationWordTimings = (narrationText, boundaries, durationSec) => {
   let cursorSec = 0.04;
 
   return words.map((word, idx) => {
-    const sliceDur = Math.max(0.12, (weights[idx] / totalWeight) * activeWindowSec);
+    const sliceDur = (weights[idx] / totalWeight) * activeWindowSec;
     const startSec = Number(cursorSec.toFixed(3));
     cursorSec = Math.min(durationSec, cursorSec + sliceDur);
     const endSec = Number(cursorSec.toFixed(3));
@@ -711,7 +712,13 @@ export const generateAllScenesVoiceover = async (
       for (let i = 0; i < scenes.length; i += 1) {
         const scene = scenes[i];
         const slice = batchSlices[i];
-        const wordTimings = alignNarrationWordTimings(scene.narration, null, slice.durationSec);
+        const trailingPadSec = i === scenes.length - 1 ? 0.35 : 0.04;
+        const wordTimings = alignNarrationWordTimings(
+          scene.narration,
+          null,
+          slice.durationSec,
+          trailingPadSec
+        );
         voiceovers.push({
           audioPath: slice.audioPath,
           audioFilename: slice.audioFilename,

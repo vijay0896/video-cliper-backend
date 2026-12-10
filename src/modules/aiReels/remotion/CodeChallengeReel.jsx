@@ -137,14 +137,6 @@ const extractOptionLetter = (val) => {
  * @returns {Array<{ word: string, clean: string, startSec: number, endSec: number }>}
  */
 const resolveGlobalWordTimings = (timeline, propWordTimings, fps) => {
-  if (Array.isArray(propWordTimings) && propWordTimings.length > 0) {
-    return propWordTimings.map((w) => ({
-      word: String(w?.word || ''),
-      clean: String(w?.word || '').replace(/[^A-Za-z0-9]/g, '').toLowerCase(),
-      startSec: Number(w?.startSec) || 0,
-      endSec: Number(w?.endSec) || Number(w?.startSec) || 0,
-    }));
-  }
   const flattened = [];
   for (const item of timeline) {
     const offsetSec = item.startFrame / fps;
@@ -159,6 +151,15 @@ const resolveGlobalWordTimings = (timeline, propWordTimings, fps) => {
         endSec,
       });
     }
+  }
+  if (flattened.length > 0) return flattened;
+  if (Array.isArray(propWordTimings) && propWordTimings.length > 0) {
+    return propWordTimings.map((w) => ({
+      word: String(w?.word || ''),
+      clean: String(w?.word || '').replace(/[^A-Za-z0-9]/g, '').toLowerCase(),
+      startSec: Number(w?.startSec) || 0,
+      endSec: Number(w?.endSec) || Number(w?.startSec) || 0,
+    }));
   }
   return flattened;
 };
@@ -185,6 +186,11 @@ const extractLineAnchorTokens = (line) => {
     tokens.add('times');
   }
   if (/\.append\b/.test(raw)) tokens.add('append');
+  if (/\{\}/.test(raw)) {
+    tokens.add('dict');
+    tokens.add('dictionary');
+    tokens.add('empty');
+  }
   return tokens;
 };
 
@@ -285,8 +291,8 @@ const resolveChallengeTimingMarkers = (wordTimings, timeline, totalSec, fps, cod
     searchFromSec = chosenSec + minLineStep;
   }
 
-  // 4. Detect "A, B, C, ya D?" callout start and give each card an equal 0.42s pulse
-  let calloutStartSec = null;
+  // 4. Bind A -> B -> C -> D option highlights directly to spoken word timestamps
+  let calloutStartIdx = -1;
   for (let i = wordTimings.length - 1; i >= 0; i -= 1) {
     const w = wordTimings[i];
     if (w.startSec < codeEndSec) break;
@@ -295,25 +301,71 @@ const resolveChallengeTimingMarkers = (wordTimings, timeline, totalSec, fps, cod
         .slice(i + 1, i + 6)
         .map((t) => t.clean);
       if (nextWindow.includes('b') || nextWindow.includes('c') || nextWindow.includes('d')) {
-        calloutStartSec = w.startSec;
+        calloutStartIdx = i;
         break;
       }
     }
   }
-  const scanPulseSec = 0.42;
-  if (calloutStartSec === null) {
-    calloutStartSec = Math.min(safeTotal - optionCount * scanPulseSec - 2.8, codeEndSec + 1.4);
+  const fallbackPulseSec = 0.42;
+  const fallbackStartSec = Math.min(safeTotal - optionCount * fallbackPulseSec - 2.6, codeEndSec + 1.2);
+  const optionLetters = ['a', 'b', 'c', 'd'];
+  const optionWindows = [];
+  let cursorIdx = calloutStartIdx !== -1 ? calloutStartIdx : 0;
+  let cursorSec = calloutStartIdx !== -1 ? wordTimings[calloutStartIdx].startSec : fallbackStartSec;
+
+  for (let idx = 0; idx < optionCount; idx += 1) {
+    const letter = optionLetters[idx] || String.fromCharCode(97 + idx);
+    let matchedIdx = -1;
+    if (calloutStartIdx !== -1) {
+      matchedIdx = wordTimings.findIndex(
+        (w, i) =>
+          i >= cursorIdx &&
+          w.startSec >= cursorSec - 0.05 &&
+          w.startSec <= cursorSec + 1.8 &&
+          w.clean === letter
+      );
+    }
+    if (matchedIdx !== -1) {
+      const w = wordTimings[matchedIdx];
+      const startSec = w.startSec;
+      const endSec = Math.max(w.endSec + 0.12, startSec + 0.36);
+      optionWindows.push({ startSec, endSec });
+      cursorIdx = matchedIdx + 1;
+      cursorSec = endSec;
+    } else {
+      const startSec = cursorSec;
+      const endSec = startSec + fallbackPulseSec;
+      optionWindows.push({ startSec, endSec });
+      cursorSec = endSec;
+    }
   }
-  const optionCalloutSecs = Array.from({ length: optionCount }, (_, idx) => calloutStartSec + idx * scanPulseSec);
-  const countdownStartSec = Math.min(safeTotal - 1.5, calloutStartSec + optionCount * scanPulseSec + 0.15);
+
+  // Clamp option windows so adjacent cards never overlap
+  for (let idx = 0; idx < optionWindows.length - 1; idx += 1) {
+    if (optionWindows[idx].endSec > optionWindows[idx + 1].startSec) {
+      optionWindows[idx].endSec = optionWindows[idx + 1].startSec;
+    }
+  }
+
+  // 5. Strict 2.5s THINK FAST countdown timed to finish right as the final CTA sentence ends
+  const COUNTDOWN_DURATION_SEC = 2.5;
+  const calloutEndSec =
+    optionWindows.length > 0 ? optionWindows[optionWindows.length - 1].endSec : fallbackStartSec;
+  const lastSpokenEndSec =
+    wordTimings.length > 0 ? wordTimings[wordTimings.length - 1].endSec : safeTotal - 0.4;
+  const countdownEndSec = Math.min(
+    safeTotal,
+    Math.max(calloutEndSec + COUNTDOWN_DURATION_SEC, lastSpokenEndSec)
+  );
+  const countdownStartSec = Math.max(calloutEndSec + 0.04, countdownEndSec - COUNTDOWN_DURATION_SEC);
 
   return {
     codeStartSec,
     codeEndSec,
     lineStartSecs,
-    scanPulseSec,
-    optionCalloutSecs,
+    optionWindows,
     countdownStartSec,
+    countdownDurationSec: COUNTDOWN_DURATION_SEC,
   };
 };
 
@@ -328,7 +380,7 @@ export const CodeChallengeReel = ({
   bgmUrl = null,
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
 
   const timeline = useMemo(() => {
     let cursor = 0;
@@ -341,8 +393,10 @@ export const CodeChallengeReel = ({
   }, [scenes, fps]);
 
   const totalFrames = useMemo(
-    () => Math.max(fps * 8, timeline.reduce((sum, item) => sum + item.durationFrames, 0)),
-    [timeline, fps]
+    () =>
+      durationInFrames ||
+      Math.max(fps * 8, timeline.reduce((sum, item) => sum + item.durationFrames, 0)),
+    [durationInFrames, timeline, fps]
   );
 
   const activeItem =
@@ -379,14 +433,9 @@ export const CodeChallengeReel = ({
     config: { damping: 14, stiffness: 175 },
   });
 
-  // Beat 2: IDE card reveal + line-by-line code entrance during opening hook
-  const cardSpring = spring({
-    frame: Math.max(0, frame - Math.round(fps * 0.2)),
-    fps,
-    config: { damping: 16, stiffness: 150 },
-  });
-  const codeStartFrame = Math.round(fps * 0.35);
-  const lineStagger = Math.max(4, Math.floor((fps * 1.6) / Math.max(1, codeLines.length)));
+  // Beat 2: Instant first-frame IDE container & Line 1 visibility (opacity: 1 at frame 0)
+  const codeStartFrame = 0;
+  const lineStagger = 4;
 
   // Word-timing-driven synchronization
   const totalSec = totalFrames / fps;
@@ -395,7 +444,14 @@ export const CodeChallengeReel = ({
     () => resolveGlobalWordTimings(timeline, wordTimings, fps),
     [timeline, wordTimings, fps]
   );
-  const { codeStartSec, codeEndSec, lineStartSecs, scanPulseSec, optionCalloutSecs, countdownStartSec } = useMemo(
+  const {
+    codeStartSec,
+    codeEndSec,
+    lineStartSecs,
+    optionWindows,
+    countdownStartSec,
+    countdownDurationSec,
+  } = useMemo(
     () => resolveChallengeTimingMarkers(globalWordTimings, timeline, totalSec, fps, codeLines, options.length),
     [globalWordTimings, timeline, totalSec, fps, codeLines, options.length]
   );
@@ -440,20 +496,23 @@ export const CodeChallengeReel = ({
   const revealDoneFrame = codeStartFrame + codeLines.length * lineStagger;
   const optionsStartFrame = Math.max(codeEndFrameSync - Math.round(fps * 0.12), revealDoneFrame);
 
-  // Equal 0.42s neutral silver-white border pulse across A -> B -> C -> D
-  const activeScanIdx = optionCalloutSecs.findIndex(
-    (startSec) => currentSec >= startSec && currentSec < startSec + scanPulseSec
+  // Spoken-word-bound option highlight (A -> B -> C -> D)
+  const activeScanIdx = optionWindows.findIndex(
+    (win) => currentSec >= win.startSec && currentSec < win.endSec
   );
 
-  // Final 3s -> 0s countdown starts immediately after "D?" finishes
+  // Strict 2.5s countdown (3s -> 2s -> 1s -> 0s) finishing when final CTA ends
   const countdownStartFrame = Math.round(countdownStartSec * fps);
+  const countdownEndFrame = countdownStartFrame + Math.round(countdownDurationSec * fps);
   const countdownProgress = interpolate(
     frame,
-    [countdownStartFrame, totalFrames],
+    [countdownStartFrame, countdownEndFrame],
     [1, 0],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
   );
-  const secondsLeft = Math.max(0, Math.ceil(countdownProgress * 3));
+  const elapsedCountdownSec = Math.max(0, (frame - countdownStartFrame) / fps);
+  const secondsLeft =
+    frame >= countdownEndFrame ? 0 : Math.max(1, 3 - Math.floor(elapsedCountdownSec));
   const countdownVisible = frame >= countdownStartFrame;
 
   return (
@@ -599,8 +658,8 @@ export const CodeChallengeReel = ({
             boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)',
             marginBottom: 34,
             overflow: 'hidden',
-            opacity: cardSpring,
-            transform: `translateY(${interpolate(cardSpring, [0, 1], [18, 0])}px)`,
+            opacity: 1,
+            transform: 'translateY(0px)',
           }}
         >
           {/* IDE Title Bar (height: 52px, macOS dots + filename badge) */}
@@ -656,11 +715,14 @@ export const CodeChallengeReel = ({
               )}
 
               {codeLines.map((line, idx) => {
-                const lineEnter = spring({
-                  frame: Math.max(0, frame - (codeStartFrame + idx * lineStagger)),
-                  fps,
-                  config: { damping: 16, stiffness: 170 },
-                });
+                const lineEnter =
+                  idx === 0
+                    ? 1
+                    : spring({
+                        frame: Math.max(0, frame - (codeStartFrame + idx * lineStagger)),
+                        fps,
+                        config: { damping: 16, stiffness: 170 },
+                      });
                 const tokens = tokenizeCodeLine(line);
                 return (
                   <div

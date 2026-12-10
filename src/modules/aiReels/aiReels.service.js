@@ -6,6 +6,7 @@ import { logger } from '../../config/logger.js';
 import { AppError } from '../../core/utils/appError.js';
 import { parseLlmJson } from '../../core/utils/jsonParser.js';
 import { executeWithModelFallback } from '../clips/clips.utils.js';
+import { MediaService } from '../media/media.service.js';
 import { cleanupFiles } from '../render/render.utils.js';
 import {
   AI_REELS_MODES,
@@ -401,34 +402,58 @@ export class AiReelsService {
         aiBeta = null;
       }
 
-      this.addLog(jobId, `Synthesizing voiceover (${voiceName} · ${voiceStyle})...`);
+      const effectiveVoiceName =
+        isChallenge || animationStyle === 'code_challenge' ? 'Charon' : voiceName;
+      const effectiveVoiceStyle =
+        isChallenge || animationStyle === 'code_challenge' ? 'founder_explainer' : voiceStyle;
+
+      this.addLog(jobId, `Synthesizing voiceover (${effectiveVoiceName} · ${effectiveVoiceStyle})...`);
       const voiceovers = await generateAllScenesVoiceover(aiBeta, {
         scenes,
-        voiceName,
-        voiceStyle,
+        voiceName: effectiveVoiceName,
+        voiceStyle: effectiveVoiceStyle,
         workDir: jobDir,
         onLog: (msg) => this.addLog(jobId, msg),
       });
       voiceovers.forEach((v) => tempFilesToClean.push(v.audioPath));
 
+      // Align every scene and wordTimings strictly against measured MP3 audio duration (zero dead-silence tail buffer)
       let cumulativeSec = 0;
-      const hydratedScenes = scenes.map((scene, idx) => {
-        const tailBufferSec = isChallenge && idx === scenes.length - 1 ? 2.5 : 0;
-        const dur = (Number(voiceovers[idx].durationSec) || 5) + tailBufferSec;
+      const hydratedScenes = [];
+      for (let idx = 0; idx < scenes.length; idx += 1) {
+        const scene = scenes[idx];
+        const vo = voiceovers[idx];
+        const probed = await MediaService.probeVideo(vo.audioPath).catch(() => null);
+        const measuredDur =
+          Number(probed?.duration) > 0
+            ? Number(Number(probed.duration).toFixed(3))
+            : Number(vo.durationSec) || 5;
+        const reportedDur = Number(vo.durationSec) || measuredDur;
+        const rawTimings = Array.isArray(vo.wordTimings) ? vo.wordTimings : [];
+        const scale = reportedDur > 0 && Math.abs(measuredDur - reportedDur) > 0.02
+          ? measuredDur / reportedDur
+          : 1;
+        const alignedWordTimings = rawTimings.map((w) => ({
+          ...w,
+          startSec: Number(Math.min(measuredDur, (Number(w.startSec) || 0) * scale).toFixed(3)),
+          endSec: Number(Math.min(measuredDur, (Number(w.endSec) || Number(w.startSec) || 0) * scale).toFixed(3)),
+        }));
+
         const narrationSegment = {
           startSec: Number(cumulativeSec.toFixed(3)),
-          endSec: Number((cumulativeSec + dur).toFixed(3)),
+          endSec: Number((cumulativeSec + measuredDur).toFixed(3)),
           text: scene.narration,
         };
-        cumulativeSec += dur;
-        return {
+        cumulativeSec += measuredDur;
+        hydratedScenes.push({
           ...scene,
-          audioFilename: voiceovers[idx].audioFilename,
-          durationSec: dur,
-          wordTimings: voiceovers[idx].wordTimings,
+          audioFilename: vo.audioFilename,
+          durationSec: measuredDur,
+          wordTimings: alignedWordTimings,
           narrationSegment,
-        };
-      });
+        });
+      }
+      const actualAudioDuration = Number(cumulativeSec.toFixed(3));
 
       this.updateJob(jobId, {
         scenes: hydratedScenes,
@@ -448,6 +473,7 @@ export class AiReelsService {
         dioramaEnvironment,
         worldMap,
         codeChallenge,
+        actualAudioDuration,
         brandHandle,
         captions,
         showProgressBar,
@@ -472,8 +498,8 @@ export class AiReelsService {
           dioramaEnvironment,
           worldMap,
           brandHandle,
-          voiceName,
-          voiceStyle,
+          voiceName: effectiveVoiceName,
+          voiceStyle: effectiveVoiceStyle,
           voiceEngine: voiceovers[0]?.engine || 'unknown',
           video_url: videoUrl,
           filename: finalFilename,

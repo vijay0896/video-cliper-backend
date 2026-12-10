@@ -3,7 +3,7 @@ import { Composition } from 'remotion';
 import { DEFAULT_BRAND_HANDLE } from '../aiReels.constants.js';
 import { CodeChallengeReel } from './CodeChallengeReel.jsx';
 import { ExplainerVideo } from './ExplainerVideo.jsx';
-import { createMetadataCalculator } from './stagger.js';
+import { createCodeChallengeMetadataCalculator, createMetadataCalculator } from './stagger.js';
 
 const FPS = 30;
 
@@ -118,7 +118,7 @@ export const RemotionRoot = () => {
         width={1080}
         height={1920}
         defaultProps={DEFAULT_CODE_CHALLENGE_PROPS}
-        calculateMetadata={createMetadataCalculator(DEFAULT_CODE_CHALLENGE_PROPS.scenes, FPS)}
+        calculateMetadata={createCodeChallengeMetadataCalculator(DEFAULT_CODE_CHALLENGE_PROPS.scenes, FPS)}
       />
     </>
   );
