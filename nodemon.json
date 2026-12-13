@@ -1,0 +1,11 @@
+{
+  "watch": ["server.js", "app.js", "src"],
+  "ext": "js,mjs,jsx",
+  "ignore": [
+    "output/**",
+    "temp/**",
+    "uploads/**",
+    "public/**",
+    "node_modules/**"
+  ]
+}
