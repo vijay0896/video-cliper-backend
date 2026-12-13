@@ -8,6 +8,7 @@ import healthRoutes from '../modules/health/health.routes.js';
 import jobsRoutes from '../modules/jobs/jobs.routes.js';
 import thumbnailRoutes from '../modules/thumbnail/thumbnail.routes.js';
 import aiReelsRoutes from '../modules/aiReels/aiReels.routes.js';
+import ttsRoutes from '../modules/tts/tts.routes.js';
 import { JobsController } from '../modules/jobs/jobs.controller.js';
 import { uploadVideo } from '../core/middlewares/upload.js';
 import { validate } from '../core/middlewares/validate.js';
@@ -34,6 +35,7 @@ router.use('/health', healthRoutes);
 router.use('/jobs', jobsRoutes);
 router.use('/thumbnail', thumbnailRoutes);
 router.use('/ai-reels', aiReelsRoutes);
+router.use('/tts', ttsRoutes);
 
 // =============================================================================
 // 2. Client Compatibility Endpoints (Seamless support for OpenShorts Frontend)

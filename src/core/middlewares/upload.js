@@ -29,11 +29,36 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
+const audioFileFilter = (req, file, cb) => {
+  const allowedExtensions = ['.wav', '.mp3', '.m4a', '.aac', '.ogg', '.flac', '.webm'];
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (allowedExtensions.includes(ext)) {
+    cb(null, true);
+  } else {
+    cb(
+      new AppError(
+        'Only audio files (.wav, .mp3, .m4a, .aac, .ogg, .flac, .webm) are allowed',
+        400,
+        'INVALID_AUDIO_TYPE'
+      ),
+      false
+    );
+  }
+};
+
 export const uploadVideo = multer({
   storage,
   fileFilter,
   limits: {
     fileSize: 1024 * 1024 * 1024, // 1 GB max
+  },
+});
+
+export const uploadAudio = multer({
+  storage,
+  fileFilter: audioFileFilter,
+  limits: {
+    fileSize: 100 * 1024 * 1024, // 100 MB max
   },
 });
 
