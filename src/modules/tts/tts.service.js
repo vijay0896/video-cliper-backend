@@ -16,11 +16,13 @@ import { cleanupFiles } from '../render/render.utils.js';
 import {
   ASHTAVAKRA_VOICE_PRESET,
   CURATED_STUDIO_VOICES,
+  DELIVERY_STYLE_PRESETS,
   INLINE_VOCAL_TAGS,
   TTS_CONSENT_PHRASES,
   TTS_MODELS,
   VOICE_MASTER_FILTER,
 } from './tts.constants.js';
+import { VOICE_STYLE_DIRECTIVES } from '../aiReels/aiReels.constants.js';
 import { TTS_DIR, ttsRepository } from './tts.repository.js';
 
 const PREVIEWS_DIR = path.join(TTS_DIR, 'previews');
@@ -143,10 +145,15 @@ export class TtsService {
         .filter((v) => v.type === 'prompted' || v.type === 'replicated')
         .map((v) => {
           const meta = localMap.get(v.id);
+          const displayName = meta?.displayName || v.display_name || v.id;
+          const isTechVoice = /tech|founder|coding|developer/i.test(displayName);
           return {
             id: v.id,
-            displayName: meta?.displayName || v.display_name || v.id,
+            displayName,
             type: v.type,
+            category: meta?.category || (isTechVoice ? 'tech' : 'storytelling'),
+            recommendedAmbient:
+              typeof meta?.recommendedAmbient === 'boolean' ? meta.recommendedAmbient : !isTechVoice,
             gender: meta?.gender || v.gender || 'male',
             languageCode: meta?.languageCode || v.language_code || 'hi-IN',
             description:
@@ -156,7 +163,9 @@ export class TtsService {
               'Custom Gemini TTS Voice',
             speechStyleDirective:
               meta?.speechStyleDirective ||
-              'Natural expressive narration with clear enunciation and steady pacing.',
+              (isTechVoice
+                ? VOICE_STYLE_DIRECTIVES.founder_explainer
+                : 'Natural expressive narration with clear enunciation and steady pacing.'),
             musicMood: meta?.musicMood || '',
             previewUrl: meta?.previewUrl || null,
             presetKey: meta?.presetKey || null,
@@ -181,6 +190,7 @@ export class TtsService {
         previewUrl: ashtavakraVoice?.previewUrl || null,
       },
       inlineTags: INLINE_VOCAL_TAGS,
+      stylePresets: DELIVERY_STYLE_PRESETS,
       consentPhrases: TTS_CONSENT_PHRASES,
       models: [
         { id: TTS_MODELS.PRIMARY, label: 'Gemini 3.8 Flash TTS (Studio)' },

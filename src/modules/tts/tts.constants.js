@@ -1,7 +1,8 @@
 /**
  * @file src/modules/tts/tts.constants.js
- * @description Constants, pre-analyzed voice profiles, consent phrases, and audio mastering presets for TTS Voice Studio.
+ * @description Constants, pre-analyzed voice profiles, tech/storyteller presets, consent phrases, and audio mastering filters.
  */
+import { VOICE_STYLE_DIRECTIVES } from '../aiReels/aiReels.constants.js';
 
 export const TTS_MODELS = {
   ANALYZER: 'gemini-4-hydrogen',
@@ -36,11 +37,57 @@ export const ASHTAVAKRA_VOICE_PRESET = {
 
 export const CURATED_STUDIO_VOICES = [
   {
+    id: 'Charon',
+    displayName: 'Charon · Warm Founder Male (Tech)',
+    type: 'prebuilt',
+    category: 'tech',
+    gender: 'male',
+    languageCode: 'en-IN',
+    recommendedAmbient: false,
+    description: 'Warm, confident Indian founder male voice for Hinglish & English Tech Reels.',
+    defaultStyle: VOICE_STYLE_DIRECTIVES.founder_explainer,
+  },
+  {
+    id: 'Puck',
+    displayName: 'Puck · Energetic Tech Creator',
+    type: 'prebuilt',
+    category: 'tech',
+    gender: 'male',
+    languageCode: 'en-IN',
+    recommendedAmbient: false,
+    description: 'Fast-paced, punchy young male voice for high-retention tech hooks & coding clips.',
+    defaultStyle: VOICE_STYLE_DIRECTIVES.energetic,
+  },
+  {
+    id: 'Fenrir',
+    displayName: 'Fenrir · Bold & Punchy Tech Male',
+    type: 'prebuilt',
+    category: 'tech',
+    gender: 'male',
+    languageCode: 'en-IN',
+    recommendedAmbient: false,
+    description: 'Bold, authoritative male voice ideal for system design & architecture breakdowns.',
+    defaultStyle: VOICE_STYLE_DIRECTIVES.founder_explainer,
+  },
+  {
+    id: 'Aoede',
+    displayName: 'Aoede · Crisp Tech Explainer Female',
+    type: 'prebuilt',
+    category: 'tech',
+    gender: 'female',
+    languageCode: 'en-IN',
+    recommendedAmbient: false,
+    description: 'Crisp, articulate female studio voice for clean product & engineering explainers.',
+    defaultStyle: VOICE_STYLE_DIRECTIVES.calm,
+  },
+  {
     id: 'hi-in-assistant-11',
     displayName: 'Calm Storyteller (Hindi Male)',
     type: 'prebuilt',
+    category: 'storytelling',
     gender: 'male',
     languageCode: 'hi-IN',
+    recommendedAmbient: true,
     description: 'Textured, resonant, and soothing Indian male voice for Hindi narration.',
     defaultStyle:
       'Calm, resonant, expressive Hindi storytelling pace with deliberate pauses and warm chest resonance.',
@@ -49,8 +96,10 @@ export const CURATED_STUDIO_VOICES = [
     id: 'hi-in-advisor-10',
     displayName: 'Deep Sage Narrator (Hindi Male)',
     type: 'prebuilt',
+    category: 'storytelling',
     gender: 'male',
     languageCode: 'hi-IN',
+    recommendedAmbient: true,
     description: 'Textured, resonant, authoritative North Indian male narrator.',
     defaultStyle:
       'Measured, wise, immersive narrative delivery with clear enunciation and subtle dramatic cadence.',
@@ -59,41 +108,70 @@ export const CURATED_STUDIO_VOICES = [
     id: 'hi-in-advisor-1',
     displayName: 'Warm Storyteller (Hindi Female)',
     type: 'prebuilt',
+    category: 'storytelling',
     gender: 'female',
     languageCode: 'hi-IN',
+    recommendedAmbient: true,
     description: 'Comforting, warm, expressive Awadhi-accented Hindi narrator.',
     defaultStyle:
       'Warm, calm, comforting Hindi storytelling cadence with natural emotional modulation.',
   },
   {
-    id: 'Charon',
-    displayName: 'Charon (Multilingual Warm Male)',
-    type: 'prebuilt',
-    gender: 'male',
-    languageCode: 'en-US',
-    description: 'Deep, confident, warm studio male voice supporting Hinglish & Hindi.',
-    defaultStyle:
-      'Warm, composed narrator voice with steady studio pacing and clear pronunciation.',
-  },
-  {
     id: 'Algenib',
     displayName: 'Algenib (Deep Grounded Male)',
     type: 'prebuilt',
+    category: 'storytelling',
     gender: 'male',
     languageCode: 'en-US',
+    recommendedAmbient: true,
     description: 'Gravelly, grounded low-pitch male voice for intense documentary narration.',
     defaultStyle:
       'Deep, grounded, slow cinematic documentary delivery with dramatic pauses.',
   },
   {
-    id: 'Kore',
-    displayName: 'Kore (Crisp Clear Female)',
+    id: 'Sulafat',
+    displayName: 'Sulafat · Warm Storytelling Female',
     type: 'prebuilt',
+    category: 'storytelling',
     gender: 'female',
     languageCode: 'en-US',
-    description: 'Clear, poised, confident studio female narrator.',
-    defaultStyle:
-      'Clear, expressive, calm storytelling delivery with gentle warmth.',
+    recommendedAmbient: true,
+    description: 'Warm, expressive female narrator for engaging stories and documentaries.',
+    defaultStyle: VOICE_STYLE_DIRECTIVES.storytelling,
+  },
+];
+
+export const DELIVERY_STYLE_PRESETS = [
+  {
+    id: 'founder_explainer',
+    label: 'Tech Founder (Hinglish)',
+    category: 'tech',
+    ambientBed: false,
+    directive: VOICE_STYLE_DIRECTIVES.founder_explainer,
+    sampleText:
+      '90% developers sochte hain ki Redis sirf ek cache hai <short pause> par jab 1 million requests per second aati hain, tab asli magic token bucket aur atomic counters ka hota hai.',
+  },
+  {
+    id: 'energetic',
+    label: 'Energetic Tech Hook',
+    category: 'tech',
+    ambientBed: false,
+    directive: VOICE_STYLE_DIRECTIVES.energetic,
+  },
+  {
+    id: 'calm_tech',
+    label: 'Calm Code Breakdown',
+    category: 'tech',
+    ambientBed: false,
+    directive: VOICE_STYLE_DIRECTIVES.calm,
+  },
+  {
+    id: 'mythological',
+    label: 'Storytelling (Ashtavakra)',
+    category: 'storytelling',
+    ambientBed: true,
+    directive: ASHTAVAKRA_VOICE_PRESET.speechStyleDirective,
+    sampleText: ASHTAVAKRA_VOICE_PRESET.sampleText,
   },
 ];
 
